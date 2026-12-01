@@ -223,6 +223,7 @@ stateDiagram-v2
     [*] --> NEW : založení
     NEW --> CONFIRMED : potvrzení\n(kontrola dostupnosti + rezervace)
     NEW --> REJECTED : nedostatek zásob
+    NEW --> CANCELLED : storno před potvrzením
     CONFIRMED --> PAID : zaplaceno
     CONFIRMED --> CANCELLED : storno\n(uvolnění rezervace)
     PAID --> SHIPPED : expedice\n(ISSUE pohyby, odečet on_hand)
@@ -393,6 +394,30 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 > **I9 — Čas** (2026-12-01): Aplikace běží v zóně `Europe/Prague`, časy se ukládají jako
 > `TIMESTAMPTZ` a čtou jako `OffsetDateTime`. Služby berou čas z beanu `Clock`, aby šel v testech
 > zafixovat.
+
+> **I10 — Odmítnutí je konečné** (2026-12-01): Když potvrzení nevyjde, objednávka přejde do
+> `REJECTED` (s výpisem chybějícího zboží v historii) a nic se nerezervuje. Služba to vrací jako
+> výsledek, ne výjimku, aby se stav uložil. Po naskladnění se zakládá nová objednávka.
+
+> **I11 — Storno nové objednávky** (2026-12-01): Doplněn přechod `NEW → CANCELLED` (zákazník se
+> rozmyslí před potvrzením); v diagramu 5.1 chyběl.
+
+> **I12 — Položky a ceny** (2026-12-01): Prodejní cena položky se předvyplní z ceníku, ale jde ji při
+> přidání ručně změnit (sleva); pak je neměnná (R2). Položky lze přidávat / odebírat jen ve stavu
+> `NEW`. Stejný produkt může být na více řádcích — dostupnost se kontroluje za součet.
+
+> **I13 — Inventura vs. rezervace** (2026-12-01): Inventura nemůže snížit stav pod rezervované
+> množství; nejdřív je nutné stornovat dotčené objednávky. Jinak by vznikla rezervace bez zboží.
+> Inventura vyžaduje poznámku, která se propíše do důvodu korekce.
+
+> **I14 — Obrat a vratky** (2026-12-01): Report obratu počítá expedované nestornované položky;
+> vratky se od obratu neodečítají (jsou výjimečné a dohledatelné v pohybech `RETURN`).
+
+> **I15 — Záznamy v historii objednávky** (2026-12-01): Storno položky a vratka se zapisují do
+> historie stavů jako poznámka se stejným stavem „z“ i „do“; historie je tak úplný audit.
+
+> **I16 — Mazání kategorie** (2026-12-01): Smazat lze jen kategorii bez produktů, aby se zpětně
+> nezměnil report obratu.
 
 ---
 
