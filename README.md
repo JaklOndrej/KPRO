@@ -7,8 +7,8 @@ Zvolené zadání: **B — Sklad pro malý e-shop**.
 > rozhodnutí, otevřené otázky, změny a stav. Pravidla spolupráce s AI agentem jsou
 > v [AGENTS.md](AGENTS.md).
 
-**Stav:** rozhodnutí přijata (viz [Rozhodnutí](#8-rozhodnutí)); hotová kostra aplikace
-(Spring Boot, Docker Compose s PostgreSQL, Maven wrapper). Schéma, logika a UI se implementují.
+**Stav:** funkční požadavky F1–F8 a pravidla R1–R4 jsou implementované a otestované (42 testů).
+Chybí: push na GitHub (M5) a PDF dokumentace v `docs/` (M6) — viz [kap. 2](#2-povinné-minimum-předmětu).
 
 ---
 
@@ -79,12 +79,12 @@ Všechny body jsou rozhodnuty — viz [8.1 Body ze zadání](#81-body-ze-zadán�
 
 | # | Požadavek | Jak ho splníme | Stav |
 |---|-----------|----------------|------|
-| M1 | Tři vrstvy, závislosti jen jedním směrem; žádné SQL v obsluze endpointu | prezentační → aplikační → perzistentní (kap. 3) | ☐ |
-| M2 | Relační DB v Dockeru, schéma ve verzovaných migracích, ≥ 5 entit, ≥ 1 vazba M:N | PostgreSQL + migrace; 9+ entit, 2 vazby M:N (kap. 4) | ☐ |
-| M3 | Jednotkové testy aplikační logiky + ≥ 1 integrační test proti DB | kap. 9 | ☐ |
-| M4 | `docker compose up` a aplikace běží, bez nepopsaných ručních kroků | kap. 10 | ☐ |
-| M5 | Průběžné commity a pushe na GitHub | — | ☐ |
-| M6 | Technická dokumentace (PDF v `docs/`, 8–15 stran) | viz níže | ☐ |
+| M1 | Tři vrstvy, závislosti jen jedním směrem; žádné SQL v obsluze endpointu | balíčky `web` → `service` → `persistence`, hlídá `ArchitectureTest` (kap. 3) | ☑ |
+| M2 | Relační DB v Dockeru, schéma ve verzovaných migracích, ≥ 5 entit, ≥ 1 vazba M:N | PostgreSQL 16 + Flyway; 13 tabulek, M:N produkt↔kategorie a objednávka↔produkt (kap. 4) | ☑ |
+| M3 | Jednotkové testy aplikační logiky + ≥ 1 integrační test proti DB | 27 jednotkových, 11 integračních (Testcontainers), 4 ArchUnit (kap. 9) | ☑ |
+| M4 | `docker compose up` a aplikace běží, bez nepopsaných ručních kroků | kap. 10 | ☑ |
+| M5 | Průběžné commity a pushe na GitHub | lokálně průběžné commity; vzdálený repozitář a push zatím ne | ☐ |
+| M6 | Technická dokumentace (PDF v `docs/`, 8–15 stran) | zatím nevznikla; podklady jsou v tomto README | ☐ |
 
 **Technická dokumentace (`docs/*.pdf`) musí obsahovat:** titulní stranu (název, zadání, autor,
 obor, akademický rok) · úvod · datový model (ER diagram s jasně vyznačenou M:N, popis entit) ·
@@ -150,7 +150,7 @@ který selže, pokud `persistence` importuje `service`/`web` nebo `web` importuj
 
 ## 4. Datový model
 
-### 4.1 Entity (návrh)
+### 4.1 Entity
 
 | Entita | Klíčové atributy | Poznámka |
 |--------|------------------|----------|
@@ -183,7 +183,7 @@ Minimum (≥ 5 entit, ≥ 1 M:N) je splněno s rezervou. Schéma: `src/main/reso
 Rezervace (`reserved`) se pohybem **nemění fyzický stav**; zda se rezervace také logují,
 je součást rozhodnutí O2.
 
-### 4.3 ER diagram (návrh)
+### 4.3 ER diagram
 
 ```mermaid
 erDiagram
@@ -201,6 +201,12 @@ erDiagram
     ORDER_ITEM_ALLOCATION ||--o{ STOCK_MOVEMENT : "issued by"
     STOCK_TRANSFER ||--|{ STOCK_MOVEMENT : "generates"
     WAREHOUSE ||--o{ STOCK_TRANSFER : "from / to"
+    ORDER_ITEM ||--o{ STOCK_MOVEMENT : "returned by"
+    WAREHOUSE ||--o{ STOCK_COUNT : ""
+    STOCK_COUNT ||--|{ STOCK_COUNT_LINE : contains
+    PRODUCT ||--o{ STOCK_COUNT_LINE : ""
+    STOCK_COUNT ||--o{ STOCK_MOVEMENT : "adjusts"
+    CUSTOMER_ORDER ||--o{ ORDER_STATUS_HISTORY : ""
 ```
 
 ### 4.4 Invarianty
@@ -260,17 +266,21 @@ Tím se „garáž, kde stav nikdy nesedí“ srovná dohledatelně, bez záporn
 
 ## 6. Rozhraní (API / UI)
 
-Hrubý přehled obrazovek / endpointů (forma závisí na T3):
+Server-side UI (Thymeleaf + Bootstrap, T3), vše za přihlášením (O9). Responzivní — funguje i na mobilu.
 
-| Oblast | Funkce |
-|--------|--------|
-| Dashboard | produkty pod minimem (barevně), poslední objednávky |
-| Produkty | seznam + filtr podle kategorie, detail se stavem po skladech a historií pohybů, CRUD, přiřazení kategorií |
-| Kategorie | CRUD |
-| Sklady | přehled stavů, příjem zboží, přesun, inventura |
-| Zákazníci | seznam, detail s objednávkami, deaktivace (bez mazání) |
-| Objednávky | založení, přidání položek, potvrzení / zaplacení / expedice / storno, detail s alokacemi |
-| Reporty | obrat po kategoriích za měsíc, historie pohybů |
+| Oblast | Adresa | Funkce |
+|--------|--------|--------|
+| Přehled | `/` | „co doobjednat“ barevně (F7), poslední objednávky, rychlé akce |
+| Produkty | `/products`, `/products/{id}` | seznam s filtrem podle kategorie a textu, detail se stavem po skladech (F2) a historií pohybů, založení / úprava / deaktivace, přiřazení do více kategorií (F1) |
+| Kategorie | `/categories` | přidání, úprava, smazání prázdné kategorie |
+| Sklady | `/stock` | matice produkt × sklad (skladem / rezervováno) |
+| Příjem | `/stock/receipt` | pohyb `RECEIPT` |
+| Přesun | `/stock/transfer` | přesun mezi sklady (F6) |
+| Inventura | `/stock/count` | napočítané množství → korekce `ADJUSTMENT` s důvodem (O3) |
+| Pohyby | `/stock/movements` | deník pohybů s filtrem produkt / sklad / typ, odkaz na doklad (F5, R3) |
+| Zákazníci | `/customers`, `/customers/{id}` | seznam, detail s objednávkami, úprava, deaktivace (R4) |
+| Objednávky | `/orders`, `/orders/{id}` | založení, položky, potvrzení (rezervace / odmítnutí, F4), zaplacení, expedice, storno celé objednávky i položky, vratka; alokace po skladech a historie stavů |
+| Obrat | `/reports/turnover?month=2026-11` | obrat po kategoriích za měsíc (F8) |
 
 ---
 
@@ -446,50 +456,69 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 
 ## 9. Testy
 
-| Úroveň | Co | Čím |
+| Úroveň | Co | Kde |
 |--------|-----|-----|
-| Jednotkové | aplikační služby: potvrzení objednávky (dost / málo zásob), výběr skladu, expedice, storno, přesun, inventura, snapshot ceny | JUnit 5 + Mockito |
-| Integrační | repozitáře + služby proti reálné DB: zápis pohybu + stavu v jedné transakci, `CHECK` constraint, report obratu, souběh dvou objednávek | Testcontainers (PostgreSQL) |
-| Architektonický | směr závislostí mezi vrstvami | ArchUnit |
+| Jednotkové (JUnit 5 + Mockito, bez DB) | výběr skladu (O1), potvrzení s dostatkem / nedostatkem zásob, expedice a pohyb `ISSUE`, storno a uvolnění rezervace, storno poslední položky, snapshot ceny, vratka, přesun, inventura, zákaz inventury pod rezervaci, invarianty entit | `AllocationPlannerTest`, `OrderServiceTest`, `StockServiceTest`, `DomainRulesTest` |
+| Integrační (Testcontainers, PostgreSQL 16) | celý životní cyklus objednávky + invariant `on_hand = SUM(pohyby)`, přesun a inventura, `CHECK` constraint, append-only trigger a zákaz mazání zákazníka, report obratu s M:N kategoriemi, **souběh dvou potvrzení o poslední kus**, stránky za přihlášením, validace formuláře | `it/StockIntegrationTest`, `it/WebIntegrationTest` |
+| Architektonický (ArchUnit) | směr závislostí `web → service → persistence`, nezávislý `domain`, žádný přístup k DB ve `web`, žádné HTTP v `service` | `ArchitectureTest` |
 
-Spuštění testů: *doplní se po volbě technologií* (např. `./mvnw test`).
+Spuštění (potřebuje JDK 25 a běžící Docker kvůli Testcontainers; Maven se stáhne sám):
+
+```bash
+./mvnw test          # Windows: mvnw.cmd test
+```
 
 ---
 
 ## 10. Spuštění
 
-*Doplní se po implementaci.* Cílový stav:
+**Prerekvizity:** Docker (Docker Desktop) s Compose. Pro vývoj a testy navíc JDK 25.
 
 ```bash
-cp .env.example .env
-docker compose up
+cp .env.example .env      # Windows PowerShell: Copy-Item .env.example .env
+docker compose up --build
 ```
 
-- aplikace: `http://localhost:8080` *(předběžně)*
-- testovací přihlašovací údaje: *doplní se* (jen syntetické, z `.env`)
+- aplikace: <http://localhost:8080>
+- databáze: PostgreSQL 16 na `localhost:5432` (údaje v `.env`)
+- testovací přihlašovací údaje (z `.env.example`, jen syntetické):
+
+  | Uživatel | Heslo |
+  |----------|-------|
+  | `admin` | `admin-demo` |
+  | `sklad` | `sklad-demo` |
+
+Při prvním startu Flyway vytvoří schéma a nahraje syntetická demo data (2 sklady, 20 produktů,
+6 kategorií, 4 zákazníci, ukázkové objednávky). Od nuly: `docker compose down -v` (smaže i data).
 
 ---
 
 ## 11. Struktura repozitáře
 
-Předběžný návrh (Java/Spring):
-
 ```
 .
 ├── AGENTS.md                 # pravidla spolupráce s AI
 ├── README.md                 # jediný zdroj pravdy o projektu
-├── docker-compose.yml
-├── Dockerfile
+├── docker-compose.yml        # app + PostgreSQL 16
+├── Dockerfile                # vícefázový build (Maven → JRE 25)
 ├── .env.example              # vzor proměnných prostředí (bez skutečných hesel)
-├── docs/                     # technická dokumentace (PDF)
+├── mvnw, mvnw.cmd, .mvn/     # Maven wrapper
+├── docs/                     # technická dokumentace (PDF) — zatím chybí
 └── src/
-    ├── main/java/.../
-    │   ├── web/              # prezentační vrstva
-    │   ├── service/          # aplikační vrstva
-    │   ├── domain/           # entity, enumy, doménové výjimky
-    │   └── persistence/      # repozitáře
-    ├── main/resources/db/migration/   # Flyway migrace
-    └── test/java/.../
+    ├── main/java/cz/jakl/kppro/
+    │   ├── web/              # prezentační vrstva: controllery, formuláře, zabezpečení, chybové stránky
+    │   ├── service/          # aplikační vrstva: use-casy, transakce, výběr skladu
+    │   ├── domain/           # entity, enumy, doménové výjimky, read-modely reportů (sdílené, I8)
+    │   └── persistence/      # Spring Data repozitáře, dotazy pro reporty
+    ├── main/resources/
+    │   ├── db/migration/     # Flyway schéma (V1)
+    │   ├── db/demo/          # syntetická demo data (V1_1, I1)
+    │   ├── templates/        # Thymeleaf šablony
+    │   └── static/css/
+    └── test/java/cz/jakl/kppro/
+        ├── service/, domain/ # jednotkové testy
+        ├── it/               # integrační testy (Testcontainers)
+        └── ArchitectureTest.java
 ```
 
 ---
@@ -515,3 +544,4 @@ Sem se zapisují změny, se kterými přijde klient (vyučující) na cvičení,
 | 2026-10-23 | Založen návrh architektury a seznam bodů k rozhodnutí. | — |
 | 2026-12-01 | Schváleny návrhy O1–O13 a T1–T7; Java 21 změněna na Java 25. | kap. 7 a 8, kap. 3.2 |
 | 2026-12-01 | Kostra aplikace: Spring Boot 3.5, Dockerfile, Docker Compose (app + PostgreSQL 16), Maven wrapper, `.env.example`. | — |
+| 2026-12-01 | Implementace: schéma a demo data, doména, služby, webové UI s přihlášením, testy (jednotkové, integrační, ArchUnit). | rozhodnutí I1–I22 (kap. 8.4); kap. 4.1, 5.1, 6, 9–11 aktualizovány |
