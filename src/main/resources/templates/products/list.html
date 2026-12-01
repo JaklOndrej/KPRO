@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Produkty')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('products')}"></nav>
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3 mb-0">Produkty</h1>
+        <a th:href="@{/products/new}" class="btn btn-brand">+ Nový produkt</a>
+    </div>
+
+    <form method="get" th:action="@{/products}" class="row g-2 mb-3">
+        <div class="col-12 col-md-4">
+            <input name="q" th:value="${q}" class="form-control" placeholder="Hledat kód nebo název">
+        </div>
+        <div class="col-8 col-md-4">
+            <select name="categoryId" class="form-select">
+                <option value="">Všechny kategorie</option>
+                <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"
+                        th:selected="${categoryId == c.id}"></option>
+            </select>
+        </div>
+        <div class="col-4 col-md-2 d-flex align-items-center">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="inactive" value="true" id="inactive" th:checked="${inactive}">
+                <label class="form-check-label" for="inactive">i neaktivní</label>
+            </div>
+        </div>
+        <div class="col-12 col-md-2"><button class="btn btn-outline-secondary w-100">Filtrovat</button></div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead>
+            <tr>
+                <th>Kód</th><th>Název</th><th>Kategorie</th>
+                <th class="num">Prodejní cena</th><th class="num">Dostupné</th><th class="num">Min.</th><th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="r : ${rows}" th:with="p=${r.product()}, s=${r.stock()}"
+                th:class="${s != null} ? ${@ui.alertRow(s.alert())} : 'text-muted'">
+                <td><a th:href="@{/products/{id}(id=${p.id})}" th:text="${p.code}"></a></td>
+                <td th:text="${p.name}"></td>
+                <td>
+                    <span th:each="c : ${p.sortedCategories}" class="badge text-bg-light border me-1" th:text="${c.name}"></span>
+                </td>
+                <td class="num" th:text="${@ui.money(p.salePrice)}"></td>
+                <td class="num fw-semibold" th:text="${s != null} ? ${s.available()} : '–'"></td>
+                <td class="num" th:text="${p.minStock}"></td>
+                <td>
+                    <span th:if="${!p.active}" class="badge text-bg-secondary">neaktivní</span>
+                    <span th:if="${s != null and s.alert().name() != 'OK'}" class="badge"
+                          th:classappend="${@ui.alertBadge(s.alert())}" th:text="${@ui.alertLabel(s.alert())}"></span>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(rows)}"><td colspan="7" class="text-muted">Nic nenalezeno.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

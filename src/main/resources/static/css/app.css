@@ -1,0 +1,36 @@
+/* Sklad Dřevěnka — doplňky k Bootstrapu */
+:root {
+    --brand: #7a4a24;
+}
+
+.bg-brand {
+    background-color: var(--brand);
+}
+
+.btn-brand {
+    --bs-btn-bg: var(--brand);
+    --bs-btn-border-color: var(--brand);
+    --bs-btn-hover-bg: #5f391b;
+    --bs-btn-hover-border-color: #5f391b;
+    --bs-btn-color: #fff;
+    --bs-btn-hover-color: #fff;
+}
+
+.table td.num, .table th.num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.stat {
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.login-box {
+    max-width: 380px;
+}
+
+.actions form {
+    display: inline;
+}

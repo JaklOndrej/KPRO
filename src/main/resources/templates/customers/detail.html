@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${customer.name})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('customers')}"></nav>
+<main class="container" th:with="c=${customer}">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <h1 class="h3 mb-1"><span th:text="${c.name}"></span>
+                <span th:if="${!c.active}" class="badge text-bg-secondary align-middle fs-6">neaktivní</span></h1>
+            <div class="text-muted small">Zákazníkem od <span th:text="${@ui.date(c.createdAt)}"></span></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 actions">
+            <a th:if="${c.active}" th:href="@{/orders/new(customerId=${c.id})}" class="btn btn-sm btn-brand">+ Objednávka</a>
+            <a th:href="@{/customers/{id}/edit(id=${c.id})}" class="btn btn-sm btn-outline-secondary">Upravit</a>
+            <form th:action="@{/customers/{id}/active(id=${c.id})}" method="post">
+                <input type="hidden" name="active" th:value="${!c.active}">
+                <button class="btn btn-sm" th:classappend="${c.active} ? 'btn-outline-danger' : 'btn-outline-success'"
+                        th:text="${c.active} ? 'Deaktivovat' : 'Aktivovat'"></button>
+            </form>
+        </div>
+    </div>
+    <dl class="row">
+        <dt class="col-sm-2">E-mail</dt><dd class="col-sm-10" th:text="${c.email} ?: '–'"></dd>
+        <dt class="col-sm-2">Telefon</dt><dd class="col-sm-10" th:text="${c.phone} ?: '–'"></dd>
+        <dt class="col-sm-2">Adresa</dt><dd class="col-sm-10" th:text="${c.address} ?: '–'"></dd>
+    </dl>
+    <p class="small text-muted">Zákazníka nelze smazat (kvůli reklamacím a historii objednávek), jen deaktivovat.</p>
+
+    <h2 class="h5">Objednávky</h2>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead><tr><th>Číslo</th><th>Založena</th><th>Stav</th></tr></thead>
+            <tbody>
+            <tr th:each="o : ${orders}">
+                <td><a th:href="@{/orders/{id}(id=${o.id})}" th:text="${o.number}"></a></td>
+                <td th:text="${@ui.dateTime(o.createdAt)}"></td>
+                <td><span class="badge" th:classappend="${@ui.statusBadge(o.status)}" th:text="${o.status.label()}"></span></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(orders)}"><td colspan="3" class="text-muted">Zatím žádné objednávky.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

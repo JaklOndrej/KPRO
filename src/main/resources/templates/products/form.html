@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${productId == null} ? 'Nový produkt' : 'Úprava produktu')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('products')}"></nav>
+<main class="container" style="max-width: 760px">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1 class="h3 mb-3" th:text="${productId == null} ? 'Nový produkt' : 'Úprava produktu'"></h1>
+
+    <form th:action="${productId == null} ? @{/products/new} : @{/products/{id}/edit(id=${productId})}"
+          th:object="${form}" method="post" class="card card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label" for="code">Kód (SKU)</label>
+                <input th:field="*{code}" class="form-control" th:errorclass="is-invalid">
+                <div class="invalid-feedback" th:errors="*{code}"></div>
+            </div>
+            <div class="col-md-8">
+                <label class="form-label" for="name">Název</label>
+                <input th:field="*{name}" class="form-control" th:errorclass="is-invalid">
+                <div class="invalid-feedback" th:errors="*{name}"></div>
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="description">Popis</label>
+                <textarea th:field="*{description}" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="purchasePrice">Nákupní cena (Kč)</label>
+                <input th:field="*{purchasePrice}" type="number" step="0.01" min="0" class="form-control" th:errorclass="is-invalid">
+                <div class="invalid-feedback" th:errors="*{purchasePrice}"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="salePrice">Prodejní cena (Kč)</label>
+                <input th:field="*{salePrice}" type="number" step="0.01" min="0" class="form-control" th:errorclass="is-invalid">
+                <div class="invalid-feedback" th:errors="*{salePrice}"></div>
+                <div class="form-text" th:if="${productId != null}">Změna ceny se nepromítne do již vytvořených objednávek.</div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="minStock">Minimální zásoba (ks)</label>
+                <input th:field="*{minStock}" type="number" min="0" class="form-control" th:errorclass="is-invalid">
+                <div class="invalid-feedback" th:errors="*{minStock}"></div>
+            </div>
+            <div class="col-12">
+                <div class="form-label">Kategorie (lze vybrat více)</div>
+                <div class="d-flex flex-wrap gap-3">
+                    <div class="form-check" th:each="c : ${categories}">
+                        <input class="form-check-input" type="checkbox" th:field="*{categoryIds}" th:value="${c.id}">
+                        <label class="form-check-label" th:for="${#ids.prev('categoryIds')}" th:text="${c.name}"></label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="mt-3 d-flex gap-2">
+            <button type="submit" class="btn btn-brand">Uložit</button>
+            <a th:href="${productId == null} ? @{/products} : @{/products/{id}(id=${productId})}" class="btn btn-outline-secondary">Zpět</a>
+        </div>
+    </form>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

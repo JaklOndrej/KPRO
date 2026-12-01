@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Přehled')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('home')}"></nav>
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="row g-3 mb-4" th:with="below=${dashboard.belowMinimum()}">
+        <div class="col-6 col-md-3">
+            <div class="card text-bg-danger h-100"><div class="card-body">
+                <div class="stat" th:text="${#lists.size(below.?[alert().name() == 'OUT'])}">0</div>
+                <div>není skladem</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card text-bg-warning h-100"><div class="card-body">
+                <div class="stat" th:text="${#lists.size(below.?[alert().name() == 'LOW'])}">0</div>
+                <div>pod minimem</div>
+            </div></div>
+        </div>
+        <div class="col-12 col-md-6 d-flex flex-wrap gap-2 align-items-center">
+            <a th:href="@{/orders/new}" class="btn btn-brand">+ Nová objednávka</a>
+            <a th:href="@{/stock/receipt}" class="btn btn-outline-secondary">Příjem zboží</a>
+            <a th:href="@{/stock/transfer}" class="btn btn-outline-secondary">Přesun</a>
+            <a th:href="@{/stock/count}" class="btn btn-outline-secondary">Inventura</a>
+        </div>
+    </div>
+
+    <h2 class="h4">Co doobjednat</h2>
+    <p class="text-muted small">Produkty, jejichž dostupné množství (skladem − rezervováno, ve všech skladech) je pod minimální zásobou.</p>
+    <div th:if="${#lists.isEmpty(dashboard.belowMinimum())}" class="alert alert-success">Všechno je nad minimem. 🎉</div>
+    <div class="table-responsive" th:unless="${#lists.isEmpty(dashboard.belowMinimum())}">
+        <table class="table table-sm align-middle">
+            <thead>
+            <tr>
+                <th>Kód</th><th>Produkt</th>
+                <th class="num">Skladem</th><th class="num">Rezervováno</th><th class="num">Dostupné</th>
+                <th class="num">Minimum</th><th class="num">Doobjednat</th><th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="p : ${dashboard.belowMinimum()}" th:class="${@ui.alertRow(p.alert())}">
+                <td><a th:href="@{/products/{id}(id=${p.productId()})}" th:text="${p.code()}"></a></td>
+                <td th:text="${p.name()}"></td>
+                <td class="num" th:text="${p.onHand()}"></td>
+                <td class="num" th:text="${p.reserved()}"></td>
+                <td class="num fw-semibold" th:text="${p.available()}"></td>
+                <td class="num" th:text="${p.minStock()}"></td>
+                <td class="num fw-semibold" th:text="${p.toOrder()}"></td>
+                <td><span class="badge" th:classappend="${@ui.alertBadge(p.alert())}" th:text="${@ui.alertLabel(p.alert())}"></span></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2 class="h4 mt-4">Poslední objednávky</h2>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead><tr><th>Číslo</th><th>Zákazník</th><th>Založena</th><th>Stav</th></tr></thead>
+            <tbody>
+            <tr th:each="o : ${dashboard.recentOrders()}">
+                <td><a th:href="@{/orders/{id}(id=${o.id})}" th:text="${o.number}"></a></td>
+                <td th:text="${o.customer.name}"></td>
+                <td th:text="${@ui.dateTime(o.createdAt)}"></td>
+                <td><span class="badge" th:classappend="${@ui.statusBadge(o.status)}" th:text="${o.status.label()}"></span></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(dashboard.recentOrders())}"><td colspan="4" class="text-muted">Žádné objednávky.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

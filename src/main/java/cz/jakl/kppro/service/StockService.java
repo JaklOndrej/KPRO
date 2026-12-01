@@ -197,5 +197,15 @@ public class StockService {
         public StockLevel level(long productId, long warehouseId) {
             return levels.getOrDefault(productId, Map.of()).get(warehouseId);
         }
+
+        /** Např. „HK: 23, TRB: 0“ — dostupné množství produktu po skladech. */
+        public String availabilityLabel(long productId) {
+            return warehouses.stream()
+                    .map(w -> {
+                        StockLevel l = level(productId, w.getId());
+                        return w.getCode() + ": " + (l == null ? 0 : l.getAvailable());
+                    })
+                    .collect(Collectors.joining(", "));
+        }
     }
 }

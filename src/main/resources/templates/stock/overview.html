@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sklady')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('stock')}"></nav>
+<main class="container" th:with="ov=${overview}">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">Stav skladů</h1>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/stock/receipt}" class="btn btn-outline-success">Příjem</a>
+            <a th:href="@{/stock/transfer}" class="btn btn-outline-primary">Přesun</a>
+            <a th:href="@{/stock/count}" class="btn btn-outline-warning">Inventura</a>
+        </div>
+    </div>
+    <p class="small text-muted">V buňce: skladem <span class="text-body-secondary">(z toho rezervováno)</span>.
+        Červeně = nic dostupného, žlutě = pod minimem.</p>
+
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead>
+            <tr>
+                <th>Kód</th><th>Produkt</th>
+                <th class="num" th:each="w : ${ov.warehouses()}" th:text="${w.code}" th:title="${w.name}"></th>
+                <th class="num">Dostupné celkem</th><th class="num">Min.</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="s : ${ov.products()}" th:class="${@ui.alertRow(s.alert())}">
+                <td><a th:href="@{/products/{id}(id=${s.productId()})}" th:text="${s.code()}"></a></td>
+                <td th:text="${s.name()}"></td>
+                <td class="num" th:each="w : ${ov.warehouses()}" th:with="l=${ov.level(s.productId(), w.id)}">
+                    <span th:text="${l != null} ? ${l.onHand} : 0"></span>
+                    <small class="text-body-secondary" th:if="${l != null and l.reserved > 0}" th:text="'(' + ${l.reserved} + ')'"></small>
+                </td>
+                <td class="num fw-semibold" th:text="${s.available()}"></td>
+                <td class="num" th:text="${s.minStock()}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

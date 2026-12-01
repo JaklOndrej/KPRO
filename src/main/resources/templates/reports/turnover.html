@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Obrat po kategoriích')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('reports')}"></nav>
+<main class="container" style="max-width: 900px" th:with="r=${report}">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1 class="h3 mb-3">Obrat po kategoriích</h1>
+
+    <form method="get" th:action="@{/reports/turnover}" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <a th:href="@{/reports/turnover(month=${prev})}" class="btn btn-outline-secondary" aria-label="Předchozí měsíc">‹</a>
+        <input type="month" name="month" th:value="${month}" class="form-control" style="width: auto">
+        <a th:href="@{/reports/turnover(month=${next})}" class="btn btn-outline-secondary" aria-label="Další měsíc">›</a>
+        <button class="btn btn-outline-dark">Zobrazit</button>
+    </form>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-6"><div class="card card-body">
+            <div class="text-muted small">Celkový obrat za měsíc</div>
+            <div class="stat" th:text="${@ui.money(r.total())}"></div>
+        </div></div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Kategorie</th><th class="num">Prodáno ks</th><th class="num">Obrat</th><th style="width: 35%"></th></tr></thead>
+            <tbody>
+            <tr th:each="row : ${r.rows()}">
+                <td th:text="${row.category()}"></td>
+                <td class="num" th:text="${row.quantity()}"></td>
+                <td class="num" th:text="${@ui.money(row.turnover())}"></td>
+                <td>
+                    <div class="progress" role="progressbar" style="height: .6rem"
+                         th:with="pct=${r.total().signum() == 0 ? 0 : row.turnover().multiply(100).divide(r.total(), 0, T(java.math.RoundingMode).HALF_UP)}">
+                        <div class="progress-bar bg-brand" th:style="'width:' + ${pct} + '%'"></div>
+                    </div>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(r.rows())}"><td colspan="4" class="text-muted">V tomto měsíci nebylo nic expedováno.</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="small text-muted">
+        Počítají se expedované objednávky podle data expedice, cenou platnou v okamžiku objednání.
+        Produkt může být ve více kategoriích a započítá se do každé z nich, proto součet řádků
+        (<span th:text="${@ui.money(r.categorySum())}"></span>) může být vyšší než celkový obrat.
+    </p>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

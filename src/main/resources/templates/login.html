@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Přihlášení')}"></head>
+<body class="bg-light">
+<main class="container login-box py-5">
+    <h1 class="h3 mb-4 text-center">🪵 Sklad Dřevěnka</h1>
+    <div th:if="${param.error}" class="alert alert-danger">Neplatné jméno nebo heslo.</div>
+    <div th:if="${param.logout}" class="alert alert-info">Byli jste odhlášeni.</div>
+    <form th:action="@{/login}" method="post" class="card card-body shadow-sm">
+        <div class="mb-3">
+            <label for="username" class="form-label">Uživatel</label>
+            <input id="username" name="username" class="form-control" autocomplete="username" required autofocus>
+        </div>
+        <div class="mb-3">
+            <label for="password" class="form-label">Heslo</label>
+            <input id="password" name="password" type="password" class="form-control"
+                   autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-brand w-100">Přihlásit</button>
+    </form>
+</main>
+</body>
+</html>

@@ -419,6 +419,24 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 > **I16 — Mazání kategorie** (2026-12-01): Smazat lze jen kategorii bez produktů, aby se zpětně
 > nezměnil report obratu.
 
+> **I17 — Účty a hesla** (2026-12-01): Účty `admin` a `sklad` (Spring Security, formulářové přihlášení,
+> CSRF zapnuté). Hesla jen z `APP_ADMIN_PASSWORD` / `APP_WAREHOUSE_PASSWORD`; bez nich aplikace
+> nenaběhne. Testovací hesla jsou v `.env.example`.
+
+> **I18 — Bootstrap z CDN** (2026-12-01): Bootstrap 5.3.3 se načítá z jsDelivr (pevná verze) — žádný
+> build frontendu. Bez internetu UI funguje, jen bez stylů.
+
+> **I19 — Chyby v UI** (2026-12-01): Akce z formulářů zachytí doménovou výjimku a zobrazí hlášku po
+> redirectu (odmítnutí objednávky i s výpisem chybějícího zboží). Ostatní doménové chyby převádí
+> `WebErrorHandler` na chybovou stránku (404 neexistující záznam, 409 porušené pravidlo).
+
+> **I20 — Přesun v UI po jednom produktu** (2026-12-01): Formulář přesouvá jeden produkt; služba
+> `StockService.transfer` umí víc řádků v jednom přesunu, UI lze rozšířit bez změny logiky.
+
+> **I21 — „Co doobjednat“** (2026-12-01): Porovnává se dostupné množství (skladem − rezervováno, součet
+> přes sklady) s `min_stock`. Červeně = nic dostupného, žlutě = pod minimem; stejné barvy v seznamu
+> produktů a přehledu skladů. Sloupec „doobjednat“ = minimum − dostupné.
+
 ---
 
 ## 9. Testy

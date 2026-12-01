@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${customerId == null} ? 'Nový zákazník' : 'Úprava zákazníka')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('customers')}"></nav>
+<main class="container" style="max-width: 640px">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1 class="h3 mb-3" th:text="${customerId == null} ? 'Nový zákazník' : 'Úprava zákazníka'"></h1>
+    <form th:action="${customerId == null} ? @{/customers/new} : @{/customers/{id}/edit(id=${customerId})}"
+          th:object="${form}" method="post" class="card card-body">
+        <div class="mb-3">
+            <label class="form-label" for="name">Jméno / firma</label>
+            <input th:field="*{name}" class="form-control" th:errorclass="is-invalid">
+            <div class="invalid-feedback" th:errors="*{name}"></div>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-md-7">
+                <label class="form-label" for="email">E-mail</label>
+                <input th:field="*{email}" type="email" class="form-control" th:errorclass="is-invalid">
+                <div class="invalid-feedback" th:errors="*{email}"></div>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label" for="phone">Telefon</label>
+                <input th:field="*{phone}" class="form-control">
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="address">Adresa</label>
+            <input th:field="*{address}" class="form-control">
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-brand">Uložit</button>
+            <a th:href="${customerId == null} ? @{/customers} : @{/customers/{id}(id=${customerId})}" class="btn btn-outline-secondary">Zpět</a>
+        </div>
+    </form>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

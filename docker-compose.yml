@@ -26,6 +26,8 @@ services:
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?APP_ADMIN_PASSWORD chybí, zkopíruj .env.example do .env}
+      APP_WAREHOUSE_PASSWORD: ${APP_WAREHOUSE_PASSWORD:?APP_WAREHOUSE_PASSWORD chybí}
     ports:
       - "8080:8080"
 

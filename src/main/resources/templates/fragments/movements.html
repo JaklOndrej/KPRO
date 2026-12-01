@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Tabulka pohybů; showProduct = zobrazit sloupec produktu -->
+<div th:fragment="table(movements, showProduct)" class="table-responsive">
+    <table class="table table-sm align-middle">
+        <thead>
+        <tr>
+            <th>Kdy</th><th th:if="${showProduct}">Produkt</th><th>Sklad</th><th>Typ</th>
+            <th class="num">Množství</th><th>Doklad</th><th>Důvod / poznámka</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="m : ${movements}">
+            <td class="text-nowrap" th:text="${@ui.dateTime(m.createdAt)}"></td>
+            <td th:if="${showProduct}">
+                <a th:href="@{/products/{id}(id=${m.product.id})}" th:text="${m.product.code}"></a>
+            </td>
+            <td th:text="${m.warehouse.code}"></td>
+            <td th:text="${m.type.label()}"></td>
+            <td class="num fw-semibold" th:classappend="${@ui.movementClass(m.type)}" th:text="${@ui.signed(m.quantity)}"></td>
+            <td class="text-nowrap">
+                <a th:if="${m.allocation != null}" th:href="@{/orders/{id}(id=${m.allocation.orderItem.order.id})}"
+                   th:text="${m.allocation.orderItem.order.number}"></a>
+                <a th:if="${m.orderItem != null}" th:href="@{/orders/{id}(id=${m.orderItem.order.id})}"
+                   th:text="${m.orderItem.order.number}"></a>
+                <span th:if="${m.transfer != null}" th:text="'Přesun #' + ${m.transfer.id}"></span>
+                <span th:if="${m.stockCount != null}" th:text="'Inventura #' + ${m.stockCount.id}"></span>
+            </td>
+            <td class="small" th:text="${m.reason}"></td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(movements)}"><td colspan="7" class="text-muted">Žádné pohyby.</td></tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

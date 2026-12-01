@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Úprava kategorie')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('categories')}"></nav>
+<main class="container" style="max-width: 600px">
+    <h1 class="h3 mb-3">Úprava kategorie</h1>
+    <form th:action="@{/categories/{id}/edit(id=${category.id})}" method="post" class="card card-body">
+        <div class="mb-3">
+            <label class="form-label" for="name">Název</label>
+            <input id="name" name="name" th:value="${category.name}" class="form-control" required maxlength="100">
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="description">Popis</label>
+            <input id="description" name="description" th:value="${category.description}" class="form-control">
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-brand">Uložit</button>
+            <a th:href="@{/categories}" class="btn btn-outline-secondary">Zpět</a>
+        </div>
+    </form>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

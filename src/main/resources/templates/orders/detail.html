@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${order.number})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('orders')}"></nav>
+<main class="container" th:with="st=${order.status.name()}">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <h1 class="h3 mb-1">
+                <span th:text="${order.number}"></span>
+                <span class="badge align-middle fs-6" th:classappend="${@ui.statusBadge(order.status)}" th:text="${order.status.label()}"></span>
+            </h1>
+            <div class="text-muted">
+                <a th:href="@{/customers/{id}(id=${order.customer.id})}" th:text="${order.customer.name}"></a>
+                · založena <span th:text="${@ui.dateTime(order.createdAt)}"></span>
+                <span th:if="${order.shippedAt}"> · expedována <span th:text="${@ui.dateTime(order.shippedAt)}"></span></span>
+            </div>
+            <div class="small mt-1" th:if="${order.note}" th:text="${order.note}"></div>
+        </div>
+
+        <!--/* Akce podle stavu (README 5.1) */-->
+        <div class="d-flex flex-wrap gap-2 actions">
+            <form th:if="${st == 'NEW'}" th:action="@{/orders/{id}/confirm(id=${order.id})}" method="post">
+                <button class="btn btn-success" th:disabled="${#lists.isEmpty(order.activeItems)}">Potvrdit (rezervovat)</button>
+            </form>
+            <form th:if="${st == 'CONFIRMED'}" th:action="@{/orders/{id}/pay(id=${order.id})}" method="post">
+                <button class="btn btn-primary">Zaplaceno</button>
+            </form>
+            <form th:if="${st == 'PAID'}" th:action="@{/orders/{id}/ship(id=${order.id})}" method="post">
+                <button class="btn btn-success">Expedovat</button>
+            </form>
+            <form th:if="${st == 'NEW' or st == 'CONFIRMED' or st == 'PAID'}"
+                  th:action="@{/orders/{id}/cancel(id=${order.id})}" method="post"
+                  onsubmit="return confirm('Opravdu stornovat celou objednávku?')">
+                <input type="hidden" name="reason" value="">
+                <button class="btn btn-outline-danger">Stornovat</button>
+            </form>
+        </div>
+    </div>
+
+    <h2 class="h5">Položky</h2>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+            <tr>
+                <th>Produkt</th><th class="num">Množství</th><th class="num">Cena/ks</th><th class="num">Celkem</th>
+                <th>Ze skladu</th><th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="i : ${order.items}" th:classappend="${i.cancelled} ? 'text-decoration-line-through text-muted'">
+                <td>
+                    <a th:href="@{/products/{id}(id=${i.product.id})}" th:text="${i.product.code}"></a>
+                    <span th:text="${i.product.name}"></span>
+                    <span th:if="${i.cancelled}" class="badge text-bg-dark">stornováno</span>
+                    <span th:if="${i.returnedQuantity > 0}" class="badge text-bg-warning" th:text="'vráceno ' + ${i.returnedQuantity} + ' ks'"></span>
+                </td>
+                <td class="num" th:text="${i.quantity}"></td>
+                <td class="num" th:text="${@ui.money(i.unitPrice)}"></td>
+                <td class="num" th:text="${@ui.money(i.lineTotal)}"></td>
+                <td>
+                    <span th:each="a : ${detail.allocationsOf(i)}" class="badge text-bg-light border me-1"
+                          th:text="${a.warehouse.code} + ': ' + ${a.quantity} + ' ks'"></span>
+                </td>
+                <td class="text-end actions">
+                    <form th:if="${st == 'NEW'}" th:action="@{/orders/{id}/items/{itemId}/remove(id=${order.id}, itemId=${i.id})}" method="post">
+                        <button class="btn btn-sm btn-outline-danger">Odebrat</button>
+                    </form>
+                    <form th:if="${(st == 'CONFIRMED' or st == 'PAID') and !i.cancelled}"
+                          th:action="@{/orders/{id}/items/{itemId}/cancel(id=${order.id}, itemId=${i.id})}" method="post"
+                          onsubmit="return confirm('Stornovat tuto položku? Rezervace se uvolní.')">
+                        <button class="btn btn-sm btn-outline-danger">Stornovat položku</button>
+                    </form>
+                    <form th:if="${st == 'SHIPPED' and !i.cancelled and i.returnableQuantity > 0}"
+                          th:action="@{/orders/{id}/items/{itemId}/return(id=${order.id}, itemId=${i.id})}" method="post"
+                          class="d-inline-flex gap-1">
+                        <input type="number" name="quantity" min="1" th:max="${i.returnableQuantity}" value="1"
+                               class="form-control form-control-sm" style="width: 4.5rem" aria-label="Kusů">
+                        <select name="warehouseId" class="form-select form-select-sm" style="width: auto" aria-label="Do skladu">
+                            <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.code}"></option>
+                        </select>
+                        <input name="reason" required placeholder="Důvod vratky" class="form-control form-control-sm" style="width: 10rem">
+                        <button class="btn btn-sm btn-outline-warning">Vratka</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(order.items)}"><td colspan="6" class="text-muted">Objednávka zatím nemá položky.</td></tr>
+            </tbody>
+            <tfoot>
+            <tr class="fw-semibold"><td colspan="3">Celkem</td><td class="num" th:text="${@ui.money(order.total)}"></td><td colspan="2"></td></tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <div th:if="${st == 'NEW'}" class="card card-body mb-4">
+        <h3 class="h6">Přidat položku</h3>
+        <form th:action="@{/orders/{id}/items(id=${order.id})}" method="post" class="row g-2">
+            <div class="col-12 col-md-6">
+                <select name="productId" class="form-select" required aria-label="Produkt">
+                    <option value="">— produkt —</option>
+                    <option th:each="r : ${productRows}" th:value="${r.product().id}"
+                            th:text="${r.product().code} + ' — ' + ${r.product().name} + ' · ' + ${@ui.money(r.product().salePrice)}
+                                     + ' · dostupné ' + (${r.stock()} != null ? ${r.stock().available()} : 0)"></option>
+                </select>
+            </div>
+            <div class="col-4 col-md-2"><input name="quantity" type="number" min="1" value="1" class="form-control" required aria-label="Množství"></div>
+            <div class="col-8 col-md-2"><input name="unitPrice" type="number" min="0" step="0.01" class="form-control" placeholder="cena z ceníku" aria-label="Cena za kus"></div>
+            <div class="col-12 col-md-2"><button class="btn btn-brand w-100">Přidat</button></div>
+        </form>
+        <p class="small text-muted mt-2 mb-0">Cena se při přidání zkopíruje z ceníku (lze ručně zadat jinou) a později se už nemění.
+            Dostupnost se ověří až při potvrzení — když něco chybí, objednávka se odmítne celá.</p>
+    </div>
+
+    <h2 class="h5">Historie</h2>
+    <div class="table-responsive">
+        <table class="table table-sm">
+            <thead><tr><th>Kdy</th><th>Stav</th><th>Poznámka</th></tr></thead>
+            <tbody>
+            <tr th:each="h : ${detail.history()}">
+                <td class="text-nowrap" th:text="${@ui.dateTime(h.changedAt)}"></td>
+                <td class="text-nowrap">
+                    <span th:if="${h.fromStatus != null and h.fromStatus != h.toStatus}" th:text="${h.fromStatus.label()} + ' → '"></span>
+                    <span th:text="${h.toStatus.label()}"></span>
+                </td>
+                <td class="small" th:text="${h.note}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

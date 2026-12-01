@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Inventura')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('stock')}"></nav>
+<main class="container" style="max-width: 900px">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1 class="h3 mb-3">Inventura</h1>
+
+    <form method="get" th:action="@{/stock/count}" class="row g-2 mb-3">
+        <div class="col-8 col-md-5">
+            <select name="warehouseId" class="form-select" onchange="this.form.submit()">
+                <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.name}" th:selected="${w.id == warehouseId}"></option>
+            </select>
+        </div>
+        <div class="col-4 col-md-2"><button class="btn btn-outline-secondary w-100">Zobrazit</button></div>
+    </form>
+
+    <form th:action="@{/stock/count}" method="post">
+        <input type="hidden" name="warehouseId" th:value="${warehouseId}">
+        <p class="small text-muted">Vyplňte napočítané množství. Prázdné pole = produkt se nepočítal (nemění se).
+            Rozdíl proti evidenci se zapíše jako inventurní korekce s důvodem.</p>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Kód</th><th>Produkt</th><th class="num">V evidenci</th><th class="num">Rezervováno</th><th style="width: 9rem">Napočítáno</th></tr></thead>
+                <tbody>
+                <tr th:each="l : ${levels}">
+                    <td th:text="${l.product.code}"></td>
+                    <td th:text="${l.product.name}"></td>
+                    <td class="num" th:text="${l.onHand}"></td>
+                    <td class="num" th:text="${l.reserved}"></td>
+                    <td><input type="number" min="0" class="form-control form-control-sm"
+                               th:name="'counted_' + ${l.id.productId}" th:placeholder="${l.onHand}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="row g-2 align-items-end">
+            <div class="col-md-8">
+                <label class="form-label" for="note">Důvod / poznámka (povinné)</label>
+                <input id="note" name="note" class="form-control" required placeholder="např. Inventura garáže 12/2026">
+            </div>
+            <div class="col-md-4"><button class="btn btn-brand w-100">Uložit inventuru</button></div>
+        </div>
+    </form>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Kategorie')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('categories')}"></nav>
+<main class="container" style="max-width: 900px">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1 class="h3 mb-3">Kategorie</h1>
+
+    <form th:action="@{/categories}" method="post" class="row g-2 mb-4">
+        <div class="col-md-4"><input name="name" class="form-control" placeholder="Název nové kategorie" required maxlength="100"></div>
+        <div class="col-md-6"><input name="description" class="form-control" placeholder="Popis (nepovinný)"></div>
+        <div class="col-md-2"><button class="btn btn-brand w-100">Přidat</button></div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Název</th><th>Popis</th><th class="num">Produktů</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${categories}" th:with="n=${counts.get(c.id)}">
+                <td><a th:href="@{/products(categoryId=${c.id})}" th:text="${c.name}"></a></td>
+                <td class="small text-muted" th:text="${c.description}"></td>
+                <td class="num" th:text="${n}"></td>
+                <td class="text-end actions">
+                    <a th:href="@{/categories/{id}/edit(id=${c.id})}" class="btn btn-sm btn-outline-secondary">Upravit</a>
+                    <form th:if="${n == 0}" th:action="@{/categories/{id}/delete(id=${c.id})}" method="post">
+                        <button class="btn btn-sm btn-outline-danger">Smazat</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="small text-muted">Produkt může být ve více kategoriích. Smazat lze jen prázdnou kategorii.</p>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

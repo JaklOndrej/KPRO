@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Přesun mezi sklady')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('stock')}"></nav>
+<main class="container" style="max-width: 640px" th:with="ov=${overview}, whs=${overview.warehouses()}">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1 class="h3 mb-3">Přesun mezi sklady</h1>
+    <form th:action="@{/stock/transfer}" method="post" class="card card-body">
+        <div class="mb-3">
+            <label class="form-label" for="productId">Produkt</label>
+            <select id="productId" name="productId" class="form-select" required>
+                <option value="">— vyberte —</option>
+                <!--/* u produktu je vidět dostupné množství v každém skladu */-->
+                <option th:each="s : ${ov.products()}" th:value="${s.productId()}" th:selected="${productId == s.productId()}"
+                        th:text="${s.code()} + ' — ' + ${s.name()} + ' (' + ${ov.availabilityLabel(s.productId())} + ')'"></option>
+            </select>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-6">
+                <label class="form-label" for="fromWarehouseId">Ze skladu</label>
+                <select id="fromWarehouseId" name="fromWarehouseId" class="form-select" required>
+                    <!--/* typicky garáž → Hradec: jako zdroj předvybrat poslední sklad */-->
+                    <option th:each="w, st : ${whs}" th:value="${w.id}" th:text="${w.name}" th:selected="${st.last}"></option>
+                </select>
+            </div>
+            <div class="col-6">
+                <label class="form-label" for="toWarehouseId">Do skladu</label>
+                <select id="toWarehouseId" name="toWarehouseId" class="form-select" required>
+                    <option th:each="w, st : ${whs}" th:value="${w.id}" th:text="${w.name}" th:selected="${st.first}"></option>
+                </select>
+            </div>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-4">
+                <label class="form-label" for="quantity">Množství (ks)</label>
+                <input id="quantity" name="quantity" type="number" min="1" class="form-control" required>
+            </div>
+            <div class="col-8">
+                <label class="form-label" for="note">Poznámka</label>
+                <input id="note" name="note" class="form-control">
+            </div>
+        </div>
+        <button class="btn btn-brand">Přesunout</button>
+        <p class="small text-muted mt-2 mb-0">Přesunout lze jen dostupné (nerezervované) zboží.</p>
+    </form>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Nová objednávka')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('orders')}"></nav>
+<main class="container" style="max-width: 640px">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1 class="h3 mb-3">Nová objednávka</h1>
+    <form th:action="@{/orders/new}" method="post" class="card card-body">
+        <div class="mb-3">
+            <label class="form-label" for="customerId">Zákazník</label>
+            <select id="customerId" name="customerId" class="form-select" required>
+                <option value="">— vyberte —</option>
+                <option th:each="c : ${customers}" th:value="${c.id}" th:selected="${customerId == c.id}"
+                        th:text="${c.name} + (${c.email} != null ? ' (' + ${c.email} + ')' : '')"></option>
+            </select>
+            <div class="form-text">Zákazník není v seznamu? <a th:href="@{/customers/new}">Založit nového</a>.</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="note">Poznámka (např. číslo objednávky z e-shopu)</label>
+            <input id="note" name="note" class="form-control">
+        </div>
+        <button class="btn btn-brand">Založit a přidat položky</button>
+    </form>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

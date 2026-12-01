@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Pohyby')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('movements')}"></nav>
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1 class="h3 mb-3">Deník pohybů</h1>
+
+    <form method="get" th:action="@{/stock/movements}" class="row g-2 mb-3">
+        <div class="col-12 col-md-4">
+            <select name="productId" class="form-select">
+                <option value="">Všechny produkty</option>
+                <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.code} + ' — ' + ${p.name}"
+                        th:selected="${productId == p.id}"></option>
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <select name="warehouseId" class="form-select">
+                <option value="">Všechny sklady</option>
+                <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.name}" th:selected="${warehouseId == w.id}"></option>
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <select name="type" class="form-select">
+                <option value="">Všechny typy</option>
+                <option th:each="t : ${types}" th:value="${t.name()}" th:text="${t.label()}" th:selected="${type == t}"></option>
+            </select>
+        </div>
+        <div class="col-12 col-md-2"><button class="btn btn-outline-secondary w-100">Filtrovat</button></div>
+    </form>
+
+    <div th:replace="~{fragments/movements :: table(${movements}, true)}"></div>
+    <p class="small text-muted">Zobrazeno nejvýše 500 posledních pohybů. Pohyby nelze měnit ani mazat.</p>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
