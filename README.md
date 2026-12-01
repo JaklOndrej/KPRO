@@ -1,0 +1,430 @@
+# KKPRO — Sklad pro malý e-shop (Dřevěnka s.r.o.)
+
+Semestrální projekt předmětu **Pokročilé programování (PPRO)**, ZS 2026/2027, FIM UHK.
+Zvolené zadání: **B — Sklad pro malý e-shop**.
+
+> Tento soubor je **jediný zdroj pravdy** o projektu: zadání, architektura, datový model,
+> rozhodnutí, otevřené otázky, změny a stav. Pravidla spolupráce s AI agentem jsou
+> v [AGENTS.md](AGENTS.md).
+
+**Stav:** rozhodnutí přijata (viz [Rozhodnutí](#8-rozhodnutí)); hotová kostra aplikace
+(Spring Boot, Docker Compose s PostgreSQL, Maven wrapper). Schéma, logika a UI se implementují.
+
+---
+
+## Obsah
+
+1. [Zadání](#1-zadání)
+2. [Povinné minimum předmětu](#2-povinné-minimum-předmětu)
+3. [Architektura](#3-architektura)
+4. [Datový model](#4-datový-model)
+5. [Klíčové procesy](#5-klíčové-procesy)
+6. [Rozhraní (API / UI)](#6-rozhraní-api--ui)
+7. [K rozhodnutí](#7-k-rozhodnutí)
+8. [Rozhodnutí](#8-rozhodnutí)
+9. [Testy](#9-testy)
+10. [Spuštění](#10-spuštění)
+11. [Struktura repozitáře](#11-struktura-repozitáře)
+12. [Termíny](#12-termíny)
+13. [Změny požadavků a historie](#13-změny-požadavků-a-historie)
+
+---
+
+## 1. Zadání
+
+**Klient:** Petr Doležal, Dřevěnka s.r.o. — prodej dřevěných hraček, 10 let na trhu, tržby rostou.
+
+**Dnes:** jeden Excel (~400 položek) otevřený na třech počítačích. Dva sklady: **Hradec**
+(hlavní) a **Třebechovice** (garáž, sezónní zboží). Objednávky chodí z e-shopu e-mailem
+a ručně se přepisují. Dvakrát měsíčně se prodá něco, co není skladem.
+
+### 1.1 Co klient chce (funkční požadavky — musí být hotové)
+
+| # | Požadavek | Poznámka k návrhu |
+|---|-----------|-------------------|
+| F1 | Produkty a kategorie: název, kód, popis, nákupní a prodejní cena. Produkt ve více kategoriích naráz. | **Vazba M:N** produkt ↔ kategorie |
+| F2 | Zásoby po skladech: u produktu vidět stav v Hradci a v garáži. | stav per (produkt, sklad) |
+| F3 | Objednávky: zákazník, datum, stav, více položek; u položky množství a prodejní cena. | **Vazba M:N** objednávka ↔ produkt přes položku |
+| F4 | Odmítnutí objednávky, na kterou nejsou zásoby. | hlavní důvod projektu |
+| F5 | Dohledání pohybu: u každého výdeje vidět, ze kterého skladu se vydalo. | evidence pohybů |
+| F6 | Přesun mezi sklady (garáž → Hradec). | pohyb typu převod |
+| F7 | Minimální zásoba a seznam „co doobjednat“, ideálně na úvodní stránce. | dashboard |
+| F8 | Obrat po kategoriích za měsíc. | report |
+
+### 1.2 Na čem klient trvá (obchodní pravidla — vynucuje aplikace)
+
+| # | Pravidlo | Jak se vynutí (návrh) |
+|---|----------|-----------------------|
+| R1 | Vydat víc, než je na skladě, nesmí jít. | kontrola v aplikační logice + `CHECK (on_hand >= 0)` v DB + zámek řádku stavu |
+| R2 | Cena v odeslané objednávce se zpětně nemění při změně ceníku. | cena se kopíruje do položky objednávky (snapshot) |
+| R3 | Každá změna stavu zásob musí být dohledatelná („proč 17 a ne 20“). | append-only tabulka pohybů; stav se mění **jen** zápisem pohybu |
+| R4 | Zákazník se nemaže (reklamace). | žádný DELETE; pouze deaktivace |
+
+### 1.3 Co klient prohodí mimochodem (zvážit, nemusí se splnit)
+
+- „Poštovné řešit nemusíme, to počítá e-shop.“ → mimo rozsah.
+- „Ať to jde používat i z mobilu.“ → responzivní UI (levné, pokud se zvolí vhodný framework).
+- „Faktury zatím ne, ale jednou určitě.“ → nedělat, ale návrh objednávky nezavřít (snapshot cen, zákazník se nemaže).
+- „Nejradši bych to měl barevně, ať vidím, co hoří.“ → barevné zvýraznění stavu zásob (pod minimem / nula).
+
+### 1.4 Co klient nemá dořešené
+
+Všechny body jsou rozhodnuty — viz [8.1 Body ze zadání](#81-body-ze-zadání).
+
+**Kde se návrh láme** (podle vyučujícího): *okamžik odečtení zásoby a dohledatelnost pohybů.*
+
+---
+
+## 2. Povinné minimum předmětu
+
+| # | Požadavek | Jak ho splníme | Stav |
+|---|-----------|----------------|------|
+| M1 | Tři vrstvy, závislosti jen jedním směrem; žádné SQL v obsluze endpointu | prezentační → aplikační → perzistentní (kap. 3) | ☐ |
+| M2 | Relační DB v Dockeru, schéma ve verzovaných migracích, ≥ 5 entit, ≥ 1 vazba M:N | PostgreSQL + migrace; 9+ entit, 2 vazby M:N (kap. 4) | ☐ |
+| M3 | Jednotkové testy aplikační logiky + ≥ 1 integrační test proti DB | kap. 9 | ☐ |
+| M4 | `docker compose up` a aplikace běží, bez nepopsaných ručních kroků | kap. 10 | ☐ |
+| M5 | Průběžné commity a pushe na GitHub | — | ☐ |
+| M6 | Technická dokumentace (PDF v `docs/`, 8–15 stran) | viz níže | ☐ |
+
+**Technická dokumentace (`docs/*.pdf`) musí obsahovat:** titulní stranu (název, zadání, autor,
+obor, akademický rok) · úvod · datový model (ER diagram s jasně vyznačenou M:N, popis entit) ·
+architekturu (tři vrstvy, jak je zajištěn směr závislostí) · technologie (1 věta proč) ·
+spuštění (prerekvizity, kroky, adresy, testovací přihlašovací údaje) · testy · **protokol
+o zacyklení** (1 strana, konkrétní selhání agenta) · **přiznání práce s AI**.
+
+**Zakázáno v repozitáři:** reálná osobní data · cokoli z práce/stáže · přihlašovací údaje
+(jen proměnné prostředí, `.env` v `.gitignore`).
+
+---
+
+## 3. Architektura
+
+### 3.1 Vrstvy
+
+```
+┌────────────────────────────────────────────────────────────┐
+│ Prezentační vrstva  (web / REST controllery, DTO, validace │
+│                      vstupu, mapování na view)             │
+└──────────────────────────────┬─────────────────────────────┘
+                               │ volá jen služby
+┌──────────────────────────────▼─────────────────────────────┐
+│ Aplikační vrstva    (služby = use-casy, doménová pravidla, │
+│                      transakce, doménové výjimky)          │
+└──────────────────────────────┬─────────────────────────────┘
+                               │ volá jen repozitáře (rozhraní)
+┌──────────────────────────────▼─────────────────────────────┐
+│ Perzistentní vrstva (repozitáře, entity/ORM mapování,      │
+│                      dotazy pro reporty)                   │
+└──────────────────────────────┬─────────────────────────────┘
+                               ▼
+                       PostgreSQL (Docker)
+```
+
+**Pravidla:**
+
+- Controller nikdy nesahá na repozitář ani nepíše SQL; volá pouze aplikační službu.
+- Aplikační vrstva nezná HTTP (žádné request/response objekty, žádné stavové kódy).
+- Perzistentní vrstva neobsahuje obchodní pravidla (kromě DB constraintů jako pojistky).
+- Transakční hranice je na metodě aplikační služby (např. `confirmOrder`, `shipOrder`, `transfer`).
+- Doménové chyby (např. `InsufficientStockException`) vznikají v aplikační vrstvě
+  a prezentační vrstva je převádí na odpověď (HTTP 409 / hláška v UI).
+
+**Jak se směr závislostí ověří** (pro dokumentaci): oddělené balíčky `web` / `service` /
+`persistence` (příp. `domain`) + automatický architektonický test (např. ArchUnit v Javě),
+který selže, pokud `persistence` importuje `service`/`web` nebo `web` importuje `persistence`.
+
+### 3.2 Technologie (rozhodnuto — viz T1–T7)
+
+| Oblast | Volba | Proč | Alternativa |
+|--------|-------|------|-------------|
+| Jazyk / framework | Java 25 + Spring Boot 3.5 | vrstvení, DI, transakce a validace „z krabice“; projekt je v IntelliJ | Kotlin + Spring, Python + FastAPI/Django |
+| Build | Maven | rozšířený, jednoduchý pro výuku | Gradle |
+| DB | PostgreSQL 16 | robustní, `CHECK` constrainty, řádkové zámky | MySQL/MariaDB |
+| Migrace | Flyway | čisté verzované SQL skripty | Liquibase |
+| Perzistence | Spring Data JPA (Hibernate) + nativní dotazy pro reporty | méně boilerplate | jOOQ / JdbcTemplate |
+| UI | Thymeleaf + Bootstrap (server-side, responzivní) | jeden projekt, žádný build frontendu, mobil zdarma | REST API + React/Vue SPA |
+| Testy | JUnit 5, Mockito, Testcontainers, ArchUnit | jednotkové, integrační proti reálnému PostgreSQL, kontrola vrstev | H2 (horší — jiné SQL) |
+| Běh | Docker Compose (app + db) | požadavek M4 | — |
+
+---
+
+## 4. Datový model
+
+### 4.1 Entity (návrh)
+
+| Entita | Klíčové atributy | Poznámka |
+|--------|------------------|----------|
+| **Category** | id, name (unique), description | kategorie jsou ploché (O11) |
+| **Product** | id, code (unique, SKU), name, description, purchase_price, sale_price, min_stock, active | aktuální ceník; `active=false` místo mazání |
+| **ProductCategory** | product_id, category_id | **vazba M:N** produkt ↔ kategorie |
+| **Warehouse** | id, code (`HK`, `TRB`), name, address | 2 sklady, ale model obecný |
+| **StockLevel** | product_id, warehouse_id, on_hand, reserved, version | aktuální stav; mění se **jen** spolu s pohybem; `CHECK (on_hand >= 0 AND reserved >= 0)` |
+| **StockMovement** | id, product_id, warehouse_id, type, quantity (±), created_at, reason, order_item_id?, transfer_id?, stock_count_id? | **append-only** deník — zdroj pravdy pro dohledatelnost |
+| **Customer** | id, name, email, phone, address, active, created_at | nemaže se (R4) |
+| **CustomerOrder** | id, number (unique), customer_id, created_at, status, status_changed_at, note | `ORDER` je klíčové slovo SQL → jiný název tabulky |
+| **OrderItem** | id, order_id, product_id, quantity, unit_price | `unit_price` = snapshot ceny (R2); **vazba M:N** objednávka ↔ produkt s atributy |
+| **OrderItemAllocation** | id, order_item_id, warehouse_id, quantity | ze kterého skladu se položka rezervuje/vydává (F5, O1) |
+| **StockTransfer** | id, from_warehouse_id, to_warehouse_id, created_at, note + řádky | přesun (F6); generuje dvojici pohybů |
+| **StockCount** *(volitelně)* | id, warehouse_id, created_at, note + řádky (counted vs. expected) | inventura (O3) |
+| **OrderStatusHistory** *(volitelně)* | order_id, from_status, to_status, changed_at, note | audit změn stavu objednávky |
+
+Minimum (≥ 5 entit, ≥ 1 M:N) je splněno s rezervou; volitelné entity se přidají podle rozhodnutí.
+
+### 4.2 Typy pohybů (`StockMovement.type`)
+
+| Typ | Znaménko | Kdy |
+|-----|----------|-----|
+| `RECEIPT` | + | příjem zboží od dodavatele |
+| `ISSUE` | − | expedice objednávky (váže se na `OrderItemAllocation`) |
+| `TRANSFER_OUT` / `TRANSFER_IN` | − / + | přesun mezi sklady (stejné `transfer_id`) |
+| `ADJUSTMENT` | ± | inventurní rozdíl, poškození, ztráta — povinný `reason` |
+| `RETURN` | + | vrácení zboží zákazníkem (reklamace) |
+
+Rezervace (`reserved`) se pohybem **nemění fyzický stav**; zda se rezervace také logují,
+je součást rozhodnutí O2.
+
+### 4.3 ER diagram (návrh)
+
+```mermaid
+erDiagram
+    CATEGORY ||--o{ PRODUCT_CATEGORY : ""
+    PRODUCT  ||--o{ PRODUCT_CATEGORY : ""
+    PRODUCT  ||--o{ STOCK_LEVEL : ""
+    WAREHOUSE ||--o{ STOCK_LEVEL : ""
+    PRODUCT  ||--o{ STOCK_MOVEMENT : ""
+    WAREHOUSE ||--o{ STOCK_MOVEMENT : ""
+    CUSTOMER ||--o{ CUSTOMER_ORDER : places
+    CUSTOMER_ORDER ||--|{ ORDER_ITEM : contains
+    PRODUCT  ||--o{ ORDER_ITEM : ""
+    ORDER_ITEM ||--|{ ORDER_ITEM_ALLOCATION : "allocated from"
+    WAREHOUSE ||--o{ ORDER_ITEM_ALLOCATION : ""
+    ORDER_ITEM_ALLOCATION ||--o{ STOCK_MOVEMENT : "issued by"
+    STOCK_TRANSFER ||--|{ STOCK_MOVEMENT : "generates"
+    WAREHOUSE ||--o{ STOCK_TRANSFER : "from / to"
+```
+
+### 4.4 Invarianty
+
+- `StockLevel.on_hand == SUM(StockMovement.quantity)` pro daný (produkt, sklad) — ověřitelné
+  dotazem / testem; stav i pohyb se zapisují v **jedné transakci**.
+- `StockLevel.on_hand >= 0` a `StockLevel.reserved <= StockLevel.on_hand` (podle O2/O3).
+- Součet `OrderItemAllocation.quantity` = `OrderItem.quantity`.
+- Souběh: při změně stavu se řádek `StockLevel` zamyká (`SELECT … FOR UPDATE` nebo optimistický
+  `version`), aby dvě souběžné objednávky nevydaly stejný kus.
+
+---
+
+## 5. Klíčové procesy
+
+### 5.1 Životní cyklus objednávky (návrh, závisí na O2 a O5)
+
+```mermaid
+stateDiagram-v2
+    [*] --> NEW : založení
+    NEW --> CONFIRMED : potvrzení\n(kontrola dostupnosti + rezervace)
+    NEW --> REJECTED : nedostatek zásob
+    CONFIRMED --> PAID : zaplaceno
+    CONFIRMED --> CANCELLED : storno\n(uvolnění rezervace)
+    PAID --> SHIPPED : expedice\n(ISSUE pohyby, odečet on_hand)
+    PAID --> CANCELLED : storno\n(uvolnění rezervace)
+    SHIPPED --> [*]
+    CANCELLED --> [*]
+    REJECTED --> [*]
+```
+
+- **Dostupné množství** = `on_hand − reserved` (navrhovaná varianta O2).
+- **Potvrzení:** pro každou položku se vybere sklad (pravidlo podle O1), zkontroluje se
+  dostupnost; pokud kterákoli položka nevyjde, objednávka je **odmítnuta celá** a nic se nerezervuje.
+- **Expedice:** pro každou alokaci vznikne pohyb `ISSUE`; `on_hand` i `reserved` se sníží.
+- **Storno:** rezervace se uvolní; po expedici už jen přes vrácení (`RETURN`).
+
+### 5.2 Přesun mezi sklady
+
+Jedna transakce: kontrola dostupnosti ve zdrojovém skladu → `TRANSFER_OUT` (−) a `TRANSFER_IN` (+)
+se stejným `transfer_id` → aktualizace obou `StockLevel`.
+
+### 5.3 Inventura / korekce (závisí na O3)
+
+Zadá se napočítaný stav → systém spočítá rozdíl proti `on_hand` → zapíše `ADJUSTMENT` s důvodem.
+Tím se „garáž, kde stav nikdy nesedí“ srovná dohledatelně, bez záporné zásoby.
+
+### 5.4 Reporty
+
+- **Pod minimem:** produkty, kde `SUM(on_hand)` (nebo dostupné) < `min_stock` → úvodní stránka, barevně.
+- **Obrat po kategoriích za měsíc:** součet `quantity × unit_price` z expedovaných položek
+  (podle data expedice nebo objednávky — viz O8), seskupeno podle kategorie (pozor na M:N — O7).
+- **Historie produktu:** chronologický výpis pohybů produktu napříč sklady („kde je ta káča“).
+
+---
+
+## 6. Rozhraní (API / UI)
+
+Hrubý přehled obrazovek / endpointů (forma závisí na T3):
+
+| Oblast | Funkce |
+|--------|--------|
+| Dashboard | produkty pod minimem (barevně), poslední objednávky |
+| Produkty | seznam + filtr podle kategorie, detail se stavem po skladech a historií pohybů, CRUD, přiřazení kategorií |
+| Kategorie | CRUD |
+| Sklady | přehled stavů, příjem zboží, přesun, inventura |
+| Zákazníci | seznam, detail s objednávkami, deaktivace (bez mazání) |
+| Objednávky | založení, přidání položek, potvrzení / zaplacení / expedice / storno, detail s alokacemi |
+| Reporty | obrat po kategoriích za měsíc, historie pohybů |
+
+---
+
+## 7. K rozhodnutí
+
+Každý bod má návrh; po rozhodnutí se přesune do [8. Rozhodnutí](#8-rozhodnutí) (1–2 věty: jak a proč).
+
+*Momentálně nic otevřeného.* Všechny body ze zadání (O1–O5), z návrhu (O6–O13) i technické
+(T1–T7) byly rozhodnuty 2026-12-01, viz kap. 8. Nové otevřené body se zapisují sem.
+
+---
+
+## 8. Rozhodnutí
+
+Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Proč.
+
+### 8.1 Body ze zadání
+
+> **O1 — Objednávka ze dvou skladů** (2026-12-01): Model umí rozdělit položku mezi sklady
+> (`OrderItemAllocation`). Výchozí pravidlo: celá objednávka z Hradce; když nejde, z jednoho
+> skladu, kde je vše; teprve nakonec rozdělit. Změna názoru klienta = změna pravidla, ne schématu.
+
+> **O2 — Kdy se odečítá zásoba** (2026-12-01): Dostupné = `on_hand − reserved`; rezervace při
+> potvrzení objednávky, fyzický odečet (`ISSUE`) až při expedici. Odpovídá realitě (zboží leží
+> ve skladu, dokud se nezabalí) a brání prodeji téhož kusu dvakrát.
+
+> **O3 — Záporný stav** (2026-12-01): Zakázán; `on_hand >= 0` vynucuje aplikace i DB `CHECK`.
+> Nesoulad se řeší inventurou, která zapíše `ADJUSTMENT` s rozdílem a důvodem.
+
+> **O4 — Varianty produktu** (2026-12-01): Varianta (barva) je samostatný produkt s vlastním
+> kódem a zásobou, protože zásoba se vede na konkrétní barvu. Volitelně skupina produktů
+> (`product_group_id`) pro zobrazení pohromadě.
+
+> **O5 — Změna objednávky po zaplacení** (2026-12-01): Lze jen stornovat položku nebo celou
+> objednávku (uvolní rezervaci, zapíše se do historie stavu); přidání = nová objednávka.
+> Po expedici jen vratka (`RETURN`). Jednoduché a dohledatelné.
+
+### 8.2 Body z návrhu
+
+> **O6 — Vstup objednávek** (2026-12-01): Ruční zadání v UI; import / API pro e-shop mimo rozsah
+> (REST endpoint případně jako bonus).
+
+> **O7 — Obrat při M:N kategoriích** (2026-12-01): Produkt se započítá do každé své kategorie;
+> report uvádí, že součet kategorií ≠ celkový obrat, a celkový obrat zobrazuje zvlášť.
+
+> **O8 — Datum pro obrat** (2026-12-01): Podle data expedice, jen objednávky ve stavu `SHIPPED` —
+> tehdy je prodej skutečně realizován.
+
+> **O9 — Přihlašování** (2026-12-01): Jednoduché přihlášení se dvěma účty (admin, sklad),
+> hesla z proměnných prostředí; bez rozlišení oprávnění, dokud nevznikne požadavek.
+
+> **O10 — Příjem zboží** (2026-12-01): Jen pohyb `RECEIPT` s poznámkou; evidence dodavatelů
+> a příjemek mimo rozsah.
+
+> **O11 — Hierarchie kategorií** (2026-12-01): Ploché kategorie — klient je používá spíš jako
+> štítky („pro batolata“, „dárky do 500 Kč“).
+
+> **O12 — Deaktivace produktu** (2026-12-01): Produkt se nemaže (má historii pohybů), jen
+> `active=false`; neaktivní produkt nelze přidat do nové objednávky.
+
+> **O13 — Logování rezervací** (2026-12-01): Rezervace se nezapisují do `StockMovement`
+> (ten eviduje jen fyzický stav); jsou dohledatelné přes alokace a historii stavu objednávky.
+
+### 8.3 Technická rozhodnutí
+
+> **T1 — Jazyk a framework** (2026-12-01): Java 25 (LTS) + Spring Boot 3.5. Java 25 odpovídá
+> lokálnímu JDK a projektu v IntelliJ (původní návrh byl Java 21); Spring Boot 3.5 Javu 25
+> podporuje.
+
+> **T2 — Build** (2026-12-01): Maven přes Maven wrapper (`mvnw`), takže Maven není nutné
+> instalovat; image se buildí v Dockeru.
+
+> **T3 — Rozhraní** (2026-12-01): Server-side Thymeleaf + Bootstrap — méně práce, responzivní
+> (mobil), REST lze přidat později.
+
+> **T4 — Databáze a migrace** (2026-12-01): PostgreSQL 16 + Flyway (verzované SQL skripty).
+
+> **T5 — Souběh** (2026-12-01): Pesimistický zámek řádků `StockLevel` (`SELECT … FOR UPDATE`)
+> v transakci služby — jednodušší vysvětlit, uživatelů je málo.
+
+> **T6 — Testovací data** (2026-12-01): Syntetická data ve Flyway migraci (2 sklady, ~20 produktů,
+> kategorie, zákazníci).
+
+> **T7 — Jazyk** (2026-12-01): Kód anglicky, UI česky.
+
+---
+
+## 9. Testy
+
+| Úroveň | Co | Čím |
+|--------|-----|-----|
+| Jednotkové | aplikační služby: potvrzení objednávky (dost / málo zásob), výběr skladu, expedice, storno, přesun, inventura, snapshot ceny | JUnit 5 + Mockito |
+| Integrační | repozitáře + služby proti reálné DB: zápis pohybu + stavu v jedné transakci, `CHECK` constraint, report obratu, souběh dvou objednávek | Testcontainers (PostgreSQL) |
+| Architektonický | směr závislostí mezi vrstvami | ArchUnit |
+
+Spuštění testů: *doplní se po volbě technologií* (např. `./mvnw test`).
+
+---
+
+## 10. Spuštění
+
+*Doplní se po implementaci.* Cílový stav:
+
+```bash
+cp .env.example .env
+docker compose up
+```
+
+- aplikace: `http://localhost:8080` *(předběžně)*
+- testovací přihlašovací údaje: *doplní se* (jen syntetické, z `.env`)
+
+---
+
+## 11. Struktura repozitáře
+
+Předběžný návrh (Java/Spring):
+
+```
+.
+├── AGENTS.md                 # pravidla spolupráce s AI
+├── README.md                 # jediný zdroj pravdy o projektu
+├── docker-compose.yml
+├── Dockerfile
+├── .env.example              # vzor proměnných prostředí (bez skutečných hesel)
+├── docs/                     # technická dokumentace (PDF)
+└── src/
+    ├── main/java/.../
+    │   ├── web/              # prezentační vrstva
+    │   ├── service/          # aplikační vrstva
+    │   ├── domain/           # entity, enumy, doménové výjimky
+    │   └── persistence/      # repozitáře
+    ├── main/resources/db/migration/   # Flyway migrace
+    └── test/java/.../
+```
+
+---
+
+## 12. Termíny
+
+| Kdy | Co |
+|-----|-----|
+| 1. týden | žádost o GitHub Student Pack |
+| do 2. cvičení | účet pro Antigravity, první commit a push |
+| **do 4. cvičení** | **schválené zadání + návrh datového modelu** |
+| každý týden | krátký report na cvičení (hotovo / další krok) |
+| **31. 12. 2026** | **odevzdání** — pozvánka `dominik.palla@uhk.cz` jako collaborator na GitHubu |
+
+---
+
+## 13. Změny požadavků a historie
+
+Sem se zapisují změny, se kterými přijde klient (vyučující) na cvičení, a jak se na ně reagovalo.
+
+| Datum | Změna / událost | Dopad na návrh |
+|-------|-----------------|----------------|
+| 2026-10-23 | Založen návrh architektury a seznam bodů k rozhodnutí. | — |
+| 2026-12-01 | Schváleny návrhy O1–O13 a T1–T7; Java 21 změněna na Java 25. | kap. 7 a 8, kap. 3.2 |
+| 2026-12-01 | Kostra aplikace: Spring Boot 3.5, Dockerfile, Docker Compose (app + PostgreSQL 16), Maven wrapper, `.env.example`. | — |
