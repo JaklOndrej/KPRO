@@ -384,6 +384,16 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 > **I7 — Skupina variant neimplementována** (2026-12-01): Volitelná `product_group_id` z O4 se
 > nedělá; varianty jsou samostatné produkty s podobným kódem (`KAC-CER`, `KAC-MOD` …).
 
+> **I8 — Balíček `domain` je sdílený** (2026-12-01): Entity, enumy, doménové výjimky a read-modely
+> reportů (`domain.report`) smí používat všechny vrstvy; směr závislostí platí pro
+> `web → service → persistence`. Repozitáře vracejí read-modely z `domain.report`, takže prezentační
+> vrstva nikdy nepotřebuje typ z `persistence`. Doménové invarianty (nezáporný stav, povolené
+> přechody stavů objednávky, znaménko pohybu) hlídají přímo entity.
+
+> **I9 — Čas** (2026-12-01): Aplikace běží v zóně `Europe/Prague`, časy se ukládají jako
+> `TIMESTAMPTZ` a čtou jako `OffsetDateTime`. Služby berou čas z beanu `Clock`, aby šel v testech
+> zafixovat.
+
 ---
 
 ## 9. Testy

@@ -9,6 +9,9 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      # časy z DB převádět do časové zóny JVM (Europe/Prague)
+      hibernate.timezone.default_storage: NORMALIZE
   flyway:
     # db/demo = syntetická ukázková data (T6); integrační testy používají jen db/migration
     locations: classpath:db/migration,classpath:db/demo
