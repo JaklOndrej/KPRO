@@ -157,18 +157,18 @@ který selže, pokud `persistence` importuje `service`/`web` nebo `web` importuj
 | **Category** | id, name (unique), description | kategorie jsou ploché (O11) |
 | **Product** | id, code (unique, SKU), name, description, purchase_price, sale_price, min_stock, active | aktuální ceník; `active=false` místo mazání |
 | **ProductCategory** | product_id, category_id | **vazba M:N** produkt ↔ kategorie |
-| **Warehouse** | id, code (`HK`, `TRB`), name, address | 2 sklady, ale model obecný |
-| **StockLevel** | product_id, warehouse_id, on_hand, reserved, version | aktuální stav; mění se **jen** spolu s pohybem; `CHECK (on_hand >= 0 AND reserved >= 0)` |
-| **StockMovement** | id, product_id, warehouse_id, type, quantity (±), created_at, reason, order_item_id?, transfer_id?, stock_count_id? | **append-only** deník — zdroj pravdy pro dohledatelnost |
+| **Warehouse** | id, code (`HK`, `TRB`), name, address, priority | 2 sklady, ale model obecný; `priority` = pořadí při výběru skladu (I4) |
+| **StockLevel** | product_id, warehouse_id, on_hand, reserved | aktuální stav; mění se **jen** spolu s pohybem; `CHECK (on_hand >= 0 AND reserved >= 0 AND reserved <= on_hand)`; řádek existuje pro každou dvojici produkt × sklad (I3) |
+| **StockMovement** | id, product_id, warehouse_id, type, quantity (±), created_at, reason, order_item_allocation_id?, order_item_id?, transfer_id?, stock_count_id? | **append-only** deník — zdroj pravdy pro dohledatelnost; `ISSUE` → alokace, `RETURN` → položka; znaménko a vazby hlídá `CHECK`, UPDATE/DELETE zakazuje trigger (I2) |
 | **Customer** | id, name, email, phone, address, active, created_at | nemaže se (R4) |
-| **CustomerOrder** | id, number (unique), customer_id, created_at, status, status_changed_at, note | `ORDER` je klíčové slovo SQL → jiný název tabulky |
-| **OrderItem** | id, order_id, product_id, quantity, unit_price | `unit_price` = snapshot ceny (R2); **vazba M:N** objednávka ↔ produkt s atributy |
+| **CustomerOrder** | id, number (unique), customer_id, created_at, status, status_changed_at, shipped_at, note | `ORDER` je klíčové slovo SQL → jiný název tabulky |
+| **OrderItem** | id, order_id, product_id, quantity, unit_price, cancelled, returned_quantity | `unit_price` = snapshot ceny (R2); **vazba M:N** objednávka ↔ produkt s atributy; storno položky a vratky (O5, I5) |
 | **OrderItemAllocation** | id, order_item_id, warehouse_id, quantity | ze kterého skladu se položka rezervuje/vydává (F5, O1) |
-| **StockTransfer** | id, from_warehouse_id, to_warehouse_id, created_at, note + řádky | přesun (F6); generuje dvojici pohybů |
-| **StockCount** *(volitelně)* | id, warehouse_id, created_at, note + řádky (counted vs. expected) | inventura (O3) |
-| **OrderStatusHistory** *(volitelně)* | order_id, from_status, to_status, changed_at, note | audit změn stavu objednávky |
+| **StockTransfer** | id, from_warehouse_id, to_warehouse_id, created_at, note | přesun (F6); řádky přesunu = dvojice pohybů `TRANSFER_OUT`/`TRANSFER_IN` (I6) |
+| **StockCount** + **StockCountLine** | id, warehouse_id, created_at, note; řádky: product_id, expected, counted | inventura (O3) |
+| **OrderStatusHistory** | order_id, from_status, to_status, changed_at, note | audit změn stavu objednávky |
 
-Minimum (≥ 5 entit, ≥ 1 M:N) je splněno s rezervou; volitelné entity se přidají podle rozhodnutí.
+Minimum (≥ 5 entit, ≥ 1 M:N) je splněno s rezervou. Schéma: `src/main/resources/db/migration/V1__schema.sql`.
 
 ### 4.2 Typy pohybů (`StockMovement.type`)
 
@@ -354,6 +354,35 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 > kategorie, zákazníci).
 
 > **T7 — Jazyk** (2026-12-01): Kód anglicky, UI česky.
+
+### 8.4 Rozhodnutí z implementace
+
+> **I1 — Demo data odděleně** (2026-12-01): Syntetická data jsou v `db/demo/V1_1__demo_data.sql`,
+> které aplikace načítá spolu s `db/migration`; integrační testy používají jen `db/migration`,
+> aby začínaly s prázdnou DB. Počáteční stavy jsou zapsány jako pohyby `RECEIPT`, takže invariant
+> `on_hand = SUM(pohyby)` platí od začátku.
+
+> **I2 — Pojistky v DB** (2026-12-01): Trigger zakazuje UPDATE/DELETE v `stock_movement` (R3)
+> a DELETE v `customer` (R4) a `product` (O12). `CHECK` hlídá znaménko pohybu podle typu,
+> povinné vazby (`ISSUE` → alokace, přesun → `transfer_id`) a povinný důvod u `ADJUSTMENT`.
+> Aplikace pravidla kontroluje sama; DB je poslední pojistka.
+
+> **I3 — StockLevel bez `version`** (2026-12-01): Při pesimistickém zámku (T5) není optimistická
+> verze potřeba. Řádek stavu existuje pro každou dvojici produkt × sklad (vzniká při založení
+> produktu / skladu), takže je vždy co zamknout.
+
+> **I4 — Priorita skladu** (2026-12-01): `warehouse.priority` (nižší = preferovaný; Hradec 1,
+> Třebechovice 2) určuje pořadí v pravidle O1, místo natvrdo zapsaného kódu skladu.
+
+> **I5 — Storno položky a vratky** (2026-12-01): `order_item.cancelled` (O5) a
+> `order_item.returned_quantity`; vratka zapíše pohyb `RETURN` navázaný na položku.
+> `customer_order.shipped_at` slouží reportu obratu (O8).
+
+> **I6 — Přesun bez tabulky řádků** (2026-12-01): Řádky přesunu jsou přímo dvojice pohybů se
+> stejným `transfer_id`; samostatná tabulka řádků by jen duplikovala data.
+
+> **I7 — Skupina variant neimplementována** (2026-12-01): Volitelná `product_group_id` z O4 se
+> nedělá; varianty jsou samostatné produkty s podobným kódem (`KAC-CER`, `KAC-MOD` …).
 
 ---
 

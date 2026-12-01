@@ -10,7 +10,8 @@ spring:
     hibernate:
       ddl-auto: validate
   flyway:
-    locations: classpath:db/migration
+    # db/demo = syntetická ukázková data (T6); integrační testy používají jen db/migration
+    locations: classpath:db/migration,classpath:db/demo
 
 server:
   port: 8080
