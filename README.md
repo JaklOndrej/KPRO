@@ -437,6 +437,11 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 > přes sklady) s `min_stock`. Červeně = nic dostupného, žlutě = pod minimem; stejné barvy v seznamu
 > produktů a přehledu skladů. Sloupec „doobjednat“ = minimum − dostupné.
 
+> **I22 — Integrační testy** (2026-12-01): Testcontainers spouští `postgres:16-alpine` (stejná verze
+> jako v Compose), jeden kontejner pro všechny testy, schéma z Flyway bez demo dat; před každým testem
+> `TRUNCATE`. Testy proto vyžadují běžící Docker. Souběh se testuje dvěma vlákny, která potvrzují
+> objednávky o poslední kus.
+
 ---
 
 ## 9. Testy
