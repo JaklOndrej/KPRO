@@ -5,9 +5,9 @@
 <nav th:replace="~{fragments/layout :: nav('movements')}"></nav>
 <main class="container">
     <div th:replace="~{fragments/layout :: flash}"></div>
-    <h1 class="h3 mb-3">Deník pohybů</h1>
+    <h1 class="mb-3">Deník pohybů</h1>
 
-    <form method="get" th:action="@{/stock/movements}" class="row g-2 mb-3">
+    <form method="get" th:action="@{/stock/movements}" class="row g-2 mb-3 mx-0 filters">
         <div class="col-12 col-md-4">
             <select name="productId" class="form-select">
                 <option value="">Všechny produkty</option>
@@ -31,7 +31,7 @@
     </form>
 
     <div th:replace="~{fragments/movements :: table(${movements}, true)}"></div>
-    <p class="small text-muted">Zobrazeno nejvýše 500 posledních pohybů. Pohyby nelze měnit ani mazat.</p>
+    <p class="note">Zobrazeno nejvýše 500 posledních pohybů. Pohyby nelze měnit ani mazat.</p>
 </main>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 </body>

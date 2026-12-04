@@ -5,11 +5,11 @@
 <nav th:replace="~{fragments/layout :: nav('customers')}"></nav>
 <main class="container">
     <div th:replace="~{fragments/layout :: flash}"></div>
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h1 class="h3 mb-0">Zákazníci</h1>
-        <a th:href="@{/customers/new}" class="btn btn-brand">+ Nový zákazník</a>
+    <div class="page-head">
+        <h1>Zákazníci</h1>
+        <a th:href="@{/customers/new}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>Nový zákazník</a>
     </div>
-    <form method="get" th:action="@{/customers}" class="row g-2 mb-3">
+    <form method="get" th:action="@{/customers}" class="row g-2 mb-3 mx-0 filters">
         <div class="col-12 col-md-6"><input name="q" th:value="${q}" class="form-control" placeholder="Hledat jméno nebo e-mail"></div>
         <div class="col-6 col-md-3 d-flex align-items-center">
             <div class="form-check">
@@ -28,9 +28,9 @@
                 <td th:text="${c.email}"></td>
                 <td class="text-nowrap" th:text="${c.phone}"></td>
                 <td th:text="${c.address}"></td>
-                <td><span th:if="${!c.active}" class="badge text-bg-secondary">neaktivní</span></td>
+                <td><span th:if="${!c.active}" class="tag tag-muted">neaktivní</span></td>
             </tr>
-            <tr th:if="${#lists.isEmpty(customers)}"><td colspan="5" class="text-muted">Nic nenalezeno.</td></tr>
+            <tr th:if="${#lists.isEmpty(customers)}"><td colspan="5" class="empty">Nic nenalezeno.</td></tr>
             </tbody>
         </table>
     </div>

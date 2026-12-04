@@ -5,7 +5,7 @@
 <nav th:replace="~{fragments/layout :: nav('categories')}"></nav>
 <main class="container" style="max-width: 900px">
     <div th:replace="~{fragments/layout :: flash}"></div>
-    <h1 class="h3 mb-3">Kategorie</h1>
+    <h1 class="mb-3">Kategorie</h1>
 
     <form th:action="@{/categories}" method="post" class="row g-2 mb-4">
         <div class="col-md-4"><input name="name" class="form-control" placeholder="Název nové kategorie" required maxlength="100"></div>
@@ -31,7 +31,7 @@
             </tbody>
         </table>
     </div>
-    <p class="small text-muted">Produkt může být ve více kategoriích. Smazat lze jen prázdnou kategorii.</p>
+    <p class="note">Produkt může být ve více kategoriích. Smazat lze jen prázdnou kategorii.</p>
 </main>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 </body>

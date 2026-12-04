@@ -1,23 +1,40 @@
 <!DOCTYPE html>
 <html lang="cs" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Přihlášení')}"></head>
-<body class="bg-light">
-<main class="container login-box py-5">
-    <h1 class="h3 mb-4 text-center">🪵 Sklad Dřevěnka</h1>
-    <div th:if="${param.error}" class="alert alert-danger">Neplatné jméno nebo heslo.</div>
-    <div th:if="${param.logout}" class="alert alert-info">Byli jste odhlášeni.</div>
-    <form th:action="@{/login}" method="post" class="card card-body shadow-sm">
-        <div class="mb-3">
-            <label for="username" class="form-label">Uživatel</label>
-            <input id="username" name="username" class="form-control" autocomplete="username" required autofocus>
+<body>
+<div class="login-page">
+    <section class="login-side">
+        <div>
+            <span class="blocks blocks-lg" aria-hidden="true"><i></i><i></i><i></i></span>
+            <h1>Sklad Dřevěnka</h1>
+            <p>Zásoby v Hradci a Třebechovicích, objednávky z e-shopu a co je potřeba doobjednat.</p>
         </div>
-        <div class="mb-3">
-            <label for="password" class="form-label">Heslo</label>
-            <input id="password" name="password" type="password" class="form-control"
-                   autocomplete="current-password" required>
+        <div class="login-legend" aria-hidden="true">
+            <span style="--c: var(--lac-red)">není skladem</span>
+            <span style="--c: var(--lac-yellow)">pod minimem</span>
+            <span style="--c: var(--lac-green)">v pořádku</span>
         </div>
-        <button type="submit" class="btn btn-brand w-100">Přihlásit</button>
-    </form>
-</main>
+    </section>
+
+    <main class="login-main">
+        <div class="login-box">
+            <h2>Přihlášení</h2>
+            <div th:if="${param.error}" class="alert alert-danger">Neplatné jméno nebo heslo. Zkuste to znovu.</div>
+            <div th:if="${param.logout}" class="alert alert-info">Byli jste odhlášeni.</div>
+            <form th:action="@{/login}" method="post">
+                <div class="mb-3">
+                    <label for="username" class="form-label">Uživatel</label>
+                    <input id="username" name="username" class="form-control form-control-lg" autocomplete="username" required autofocus>
+                </div>
+                <div class="mb-4">
+                    <label for="password" class="form-label">Heslo</label>
+                    <input id="password" name="password" type="password" class="form-control form-control-lg"
+                           autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn btn-brand btn-lg w-100">Přihlásit</button>
+            </form>
+        </div>
+    </main>
+</div>
 </body>
 </html>

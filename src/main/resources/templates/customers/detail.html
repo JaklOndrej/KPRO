@@ -5,14 +5,14 @@
 <nav th:replace="~{fragments/layout :: nav('customers')}"></nav>
 <main class="container" th:with="c=${customer}">
     <div th:replace="~{fragments/layout :: flash}"></div>
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div class="page-head">
         <div>
-            <h1 class="h3 mb-1"><span th:text="${c.name}"></span>
-                <span th:if="${!c.active}" class="badge text-bg-secondary align-middle fs-6">neaktivní</span></h1>
-            <div class="text-muted small">Zákazníkem od <span th:text="${@ui.date(c.createdAt)}"></span></div>
+            <h1 class="mb-1"><span th:text="${c.name}"></span>
+                <span th:if="${!c.active}" class="tag tag-muted tag-lg">neaktivní</span></h1>
+            <div class="sub">Zákazníkem od <span th:text="${@ui.date(c.createdAt)}"></span></div>
         </div>
         <div class="d-flex flex-wrap gap-2 actions">
-            <a th:if="${c.active}" th:href="@{/orders/new(customerId=${c.id})}" class="btn btn-sm btn-brand">+ Objednávka</a>
+            <a th:if="${c.active}" th:href="@{/orders/new(customerId=${c.id})}" class="btn btn-sm btn-brand"><i class="bi bi-plus-lg me-1"></i>Objednávka</a>
             <a th:href="@{/customers/{id}/edit(id=${c.id})}" class="btn btn-sm btn-outline-secondary">Upravit</a>
             <form th:action="@{/customers/{id}/active(id=${c.id})}" method="post">
                 <input type="hidden" name="active" th:value="${!c.active}">
@@ -21,24 +21,26 @@
             </form>
         </div>
     </div>
-    <dl class="row">
-        <dt class="col-sm-2">E-mail</dt><dd class="col-sm-10" th:text="${c.email} ?: '–'"></dd>
-        <dt class="col-sm-2">Telefon</dt><dd class="col-sm-10" th:text="${c.phone} ?: '–'"></dd>
-        <dt class="col-sm-2">Adresa</dt><dd class="col-sm-10" th:text="${c.address} ?: '–'"></dd>
-    </dl>
-    <p class="small text-muted">Zákazníka nelze smazat (kvůli reklamacím a historii objednávek), jen deaktivovat.</p>
+    <div class="card card-body mb-2" style="max-width: 560px">
+        <dl class="facts">
+            <div><dt>E-mail</dt><dd th:text="${c.email} ?: '–'"></dd></div>
+            <div><dt>Telefon</dt><dd th:text="${c.phone} ?: '–'"></dd></div>
+            <div><dt>Adresa</dt><dd th:text="${c.address} ?: '–'"></dd></div>
+        </dl>
+    </div>
+    <p class="note">Zákazníka nelze smazat (kvůli reklamacím a historii objednávek), jen deaktivovat.</p>
 
-    <h2 class="h5">Objednávky</h2>
+    <h2 class="section-title">Objednávky</h2>
     <div class="table-responsive">
         <table class="table table-sm table-hover align-middle">
             <thead><tr><th>Číslo</th><th>Založena</th><th>Stav</th></tr></thead>
             <tbody>
             <tr th:each="o : ${orders}">
-                <td><a th:href="@{/orders/{id}(id=${o.id})}" th:text="${o.number}"></a></td>
+                <td><a class="code" th:href="@{/orders/{id}(id=${o.id})}" th:text="${o.number}"></a></td>
                 <td th:text="${@ui.dateTime(o.createdAt)}"></td>
-                <td><span class="badge" th:classappend="${@ui.statusBadge(o.status)}" th:text="${o.status.label()}"></span></td>
+                <td><span class="tag" th:classappend="${@ui.statusBadge(o.status)}" th:text="${o.status.label()}"></span></td>
             </tr>
-            <tr th:if="${#lists.isEmpty(orders)}"><td colspan="3" class="text-muted">Zatím žádné objednávky.</td></tr>
+            <tr th:if="${#lists.isEmpty(orders)}"><td colspan="3" class="empty">Zatím žádné objednávky.</td></tr>
             </tbody>
         </table>
     </div>

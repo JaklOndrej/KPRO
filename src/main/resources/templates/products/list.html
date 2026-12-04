@@ -5,12 +5,12 @@
 <nav th:replace="~{fragments/layout :: nav('products')}"></nav>
 <main class="container">
     <div th:replace="~{fragments/layout :: flash}"></div>
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h1 class="h3 mb-0">Produkty</h1>
-        <a th:href="@{/products/new}" class="btn btn-brand">+ Nový produkt</a>
+    <div class="page-head">
+        <h1>Produkty</h1>
+        <a th:href="@{/products/new}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>Nový produkt</a>
     </div>
 
-    <form method="get" th:action="@{/products}" class="row g-2 mb-3">
+    <form method="get" th:action="@{/products}" class="row g-2 mb-3 mx-0 filters">
         <div class="col-12 col-md-4">
             <input name="q" th:value="${q}" class="form-control" placeholder="Hledat kód nebo název">
         </div>
@@ -41,21 +41,21 @@
             <tbody>
             <tr th:each="r : ${rows}" th:with="p=${r.product()}, s=${r.stock()}"
                 th:class="${s != null} ? ${@ui.alertRow(s.alert())} : 'text-muted'">
-                <td><a th:href="@{/products/{id}(id=${p.id})}" th:text="${p.code}"></a></td>
+                <td><a class="code" th:href="@{/products/{id}(id=${p.id})}" th:text="${p.code}"></a></td>
                 <td th:text="${p.name}"></td>
                 <td>
-                    <span th:each="c : ${p.sortedCategories}" class="badge text-bg-light border me-1" th:text="${c.name}"></span>
+                    <span th:each="c : ${p.sortedCategories}" class="chip" th:text="${c.name}"></span>
                 </td>
                 <td class="num" th:text="${@ui.money(p.salePrice)}"></td>
                 <td class="num fw-semibold" th:text="${s != null} ? ${s.available()} : '–'"></td>
                 <td class="num" th:text="${p.minStock}"></td>
                 <td>
-                    <span th:if="${!p.active}" class="badge text-bg-secondary">neaktivní</span>
-                    <span th:if="${s != null and s.alert().name() != 'OK'}" class="badge"
+                    <span th:if="${!p.active}" class="tag tag-muted">neaktivní</span>
+                    <span th:if="${s != null and s.alert().name() != 'OK'}" class="tag"
                           th:classappend="${@ui.alertBadge(s.alert())}" th:text="${@ui.alertLabel(s.alert())}"></span>
                 </td>
             </tr>
-            <tr th:if="${#lists.isEmpty(rows)}"><td colspan="7" class="text-muted">Nic nenalezeno.</td></tr>
+            <tr th:if="${#lists.isEmpty(rows)}"><td colspan="7" class="empty">Nic nenalezeno.</td></tr>
             </tbody>
         </table>
     </div>

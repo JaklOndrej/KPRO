@@ -5,27 +5,27 @@
 <nav th:replace="~{fragments/layout :: nav('orders')}"></nav>
 <main class="container">
     <div th:replace="~{fragments/layout :: flash}"></div>
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h1 class="h3 mb-0">Objednávky</h1>
-        <a th:href="@{/orders/new}" class="btn btn-brand">+ Nová objednávka</a>
+    <div class="page-head">
+        <h1>Objednávky</h1>
+        <a th:href="@{/orders/new}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>Nová objednávka</a>
     </div>
-    <div class="d-flex flex-wrap gap-1 mb-3">
-        <a th:href="@{/orders}" class="btn btn-sm" th:classappend="${status == null} ? 'btn-dark' : 'btn-outline-dark'">Vše</a>
-        <a th:each="s : ${statuses}" th:href="@{/orders(status=${s.name()})}" class="btn btn-sm"
-           th:classappend="${status == s} ? 'btn-dark' : 'btn-outline-dark'" th:text="${s.label()}"></a>
-    </div>
+    <nav class="segmented" aria-label="Filtr podle stavu">
+        <a th:href="@{/orders}" th:classappend="${status == null} ? 'active'">Vše</a>
+        <a th:each="s : ${statuses}" th:href="@{/orders(status=${s.name()})}"
+           th:classappend="${status == s} ? 'active'" th:text="${s.label()}"></a>
+    </nav>
     <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle">
-            <thead><tr><th>Číslo</th><th>Zákazník</th><th>Založena</th><th>Změna stavu</th><th>Stav</th></tr></thead>
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Číslo</th><th>Zákazník</th><th class="d-none d-md-table-cell">Založena</th><th class="d-none d-md-table-cell">Změna stavu</th><th>Stav</th></tr></thead>
             <tbody>
             <tr th:each="o : ${orders}">
-                <td><a th:href="@{/orders/{id}(id=${o.id})}" th:text="${o.number}"></a></td>
+                <td><a class="code" th:href="@{/orders/{id}(id=${o.id})}" th:text="${o.number}"></a></td>
                 <td th:text="${o.customer.name}"></td>
-                <td class="text-nowrap" th:text="${@ui.dateTime(o.createdAt)}"></td>
-                <td class="text-nowrap" th:text="${@ui.dateTime(o.statusChangedAt)}"></td>
-                <td><span class="badge" th:classappend="${@ui.statusBadge(o.status)}" th:text="${o.status.label()}"></span></td>
+                <td class="text-nowrap d-none d-md-table-cell" th:text="${@ui.dateTime(o.createdAt)}"></td>
+                <td class="text-nowrap d-none d-md-table-cell" th:text="${@ui.dateTime(o.statusChangedAt)}"></td>
+                <td><span class="tag" th:classappend="${@ui.statusBadge(o.status)}" th:text="${o.status.label()}"></span></td>
             </tr>
-            <tr th:if="${#lists.isEmpty(orders)}"><td colspan="5" class="text-muted">Žádné objednávky.</td></tr>
+            <tr th:if="${#lists.isEmpty(orders)}"><td colspan="5" class="empty">Žádné objednávky.</td></tr>
             </tbody>
         </table>
     </div>

@@ -5,9 +5,9 @@
 <nav th:replace="~{fragments/layout :: nav('stock')}"></nav>
 <main class="container" style="max-width: 900px">
     <div th:replace="~{fragments/layout :: flash}"></div>
-    <h1 class="h3 mb-3">Inventura</h1>
+    <h1 class="mb-3">Inventura</h1>
 
-    <form method="get" th:action="@{/stock/count}" class="row g-2 mb-3">
+    <form method="get" th:action="@{/stock/count}" class="row g-2 mb-3 mx-0 filters">
         <div class="col-8 col-md-5">
             <select name="warehouseId" class="form-select" onchange="this.form.submit()">
                 <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.name}" th:selected="${w.id == warehouseId}"></option>
@@ -18,7 +18,7 @@
 
     <form th:action="@{/stock/count}" method="post">
         <input type="hidden" name="warehouseId" th:value="${warehouseId}">
-        <p class="small text-muted">Vyplňte napočítané množství. Prázdné pole = produkt se nepočítal (nemění se).
+        <p class="note">Vyplňte napočítané množství. Prázdné pole = produkt se nepočítal (nemění se).
             Rozdíl proti evidenci se zapíše jako inventurní korekce s důvodem.</p>
         <div class="table-responsive">
             <table class="table table-sm align-middle">

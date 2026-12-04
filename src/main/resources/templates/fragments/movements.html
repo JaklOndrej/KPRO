@@ -14,7 +14,7 @@
         <tr th:each="m : ${movements}">
             <td class="text-nowrap" th:text="${@ui.dateTime(m.createdAt)}"></td>
             <td th:if="${showProduct}">
-                <a th:href="@{/products/{id}(id=${m.product.id})}" th:text="${m.product.code}"></a>
+                <a class="code" th:href="@{/products/{id}(id=${m.product.id})}" th:text="${m.product.code}"></a>
             </td>
             <td th:text="${m.warehouse.code}"></td>
             <td th:text="${m.type.label()}"></td>
@@ -29,7 +29,7 @@
             </td>
             <td class="small" th:text="${m.reason}"></td>
         </tr>
-        <tr th:if="${#lists.isEmpty(movements)}"><td colspan="7" class="text-muted">Žádné pohyby.</td></tr>
+        <tr th:if="${#lists.isEmpty(movements)}"><td colspan="7" class="empty">Žádné pohyby.</td></tr>
         </tbody>
     </table>
 </div>

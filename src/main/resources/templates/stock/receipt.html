@@ -5,8 +5,8 @@
 <nav th:replace="~{fragments/layout :: nav('stock')}"></nav>
 <main class="container" style="max-width: 640px">
     <div th:replace="~{fragments/layout :: flash}"></div>
-    <h1 class="h3 mb-3">Příjem zboží</h1>
-    <form th:action="@{/stock/receipt}" method="post" class="card card-body">
+    <h1 class="mb-3">Příjem zboží</h1>
+    <form th:action="@{/stock/receipt}" method="post" class="card form-card">
         <div class="mb-3">
             <label class="form-label" for="productId">Produkt</label>
             <select id="productId" name="productId" class="form-select" required>

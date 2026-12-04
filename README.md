@@ -7,7 +7,7 @@ Zvolené zadání: **B — Sklad pro malý e-shop**.
 > rozhodnutí, otevřené otázky, změny a stav. Pravidla spolupráce s AI agentem jsou
 > v [AGENTS.md](AGENTS.md).
 
-**Stav:** funkční požadavky F1–F8 a pravidla R1–R4 jsou implementované a otestované (82 testů),
+**Stav:** funkční požadavky F1–F8 a pravidla R1–R4 jsou implementované a otestované (87 testů),
 klíčová pravidla hlídá i databáze (I23), testy běží v GitHub Actions při každém push (I24).
 Chybí: PDF dokumentace v `docs/` (M6) — viz [kap. 2](#2-povinné-minimum-předmětu).
 
@@ -82,7 +82,7 @@ Všechny body jsou rozhodnuty — viz [8.1 Body ze zadání](#81-body-ze-zadán�
 |---|-----------|----------------|------|
 | M1 | Tři vrstvy, závislosti jen jedním směrem; žádné SQL v obsluze endpointu | balíčky `web` → `service` → `persistence`, hlídá `ArchitectureTest` (kap. 3) | ☑ |
 | M2 | Relační DB v Dockeru, schéma ve verzovaných migracích, ≥ 5 entit, ≥ 1 vazba M:N | PostgreSQL 16 + Flyway; 13 tabulek, M:N produkt↔kategorie a objednávka↔produkt (kap. 4) | ☑ |
-| M3 | Jednotkové testy aplikační logiky + ≥ 1 integrační test proti DB | 49 jednotkových, 29 integračních (Testcontainers), 4 ArchUnit (kap. 9) | ☑ |
+| M3 | Jednotkové testy aplikační logiky + ≥ 1 integrační test proti DB | 54 jednotkových, 29 integračních (Testcontainers), 4 ArchUnit (kap. 9) | ☑ |
 | M4 | `docker compose up` a aplikace běží, bez nepopsaných ručních kroků | kap. 10 | ☑ |
 | M5 | Průběžné commity a pushe na GitHub | repozitář na GitHubu, CI v GitHub Actions (I24) | ☑ |
 | M6 | Technická dokumentace (PDF v `docs/`, 8–15 stran) | zatím nevznikla; podklady jsou v tomto README | ☐ |
@@ -268,10 +268,16 @@ Tím se „garáž, kde stav nikdy nesedí“ srovná dohledatelně, bez záporn
 ## 6. Rozhraní (API / UI)
 
 Server-side UI (Thymeleaf + Bootstrap, T3), vše za přihlášením (O9). Responzivní — funguje i na mobilu.
+Na desktopu postranní menu (Provoz / Katalog / Reporty), na mobilu horní lišta s výsuvným menu.
+
+**Barevný kód** („ať vidím, co hoří“, I26) — barvy jsou vyhrazené jen pro stav, nikde jako ozdoba:
+červená = není skladem, žlutá = pod minimem, zelená = v pořádku / expedováno, modrá = akce.
+Řádky tabulek, které hoří, mají barevný proužek vlevo a podklad; u „co doobjednat“ ukazuje pruh,
+kolik z minimální zásoby je dostupné.
 
 | Oblast | Adresa | Funkce |
 |--------|--------|--------|
-| Přehled | `/` | „co doobjednat“ barevně (F7), poslední objednávky, rychlé akce |
+| Přehled | `/` | počty „není skladem“ / „pod minimem“, „co doobjednat“ barevně s pruhem dostupné / minimum (F7), poslední objednávky, rychlé akce |
 | Produkty | `/products`, `/products/{id}` | seznam s filtrem podle kategorie a textu, detail se stavem po skladech (F2) a historií pohybů, založení / úprava / deaktivace, přiřazení do více kategorií (F1) |
 | Kategorie | `/categories` | přidání, úprava, smazání prázdné kategorie |
 | Sklady | `/stock` | matice produkt × sklad (skladem / rezervováno) |
@@ -444,7 +450,8 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 > nenaběhne. Testovací hesla jsou v `.env.example`.
 
 > **I18 — Bootstrap z CDN** (2026-12-01): Bootstrap 5.3.3 se načítá z jsDelivr (pevná verze) — žádný
-> build frontendu. Bez internetu UI funguje, jen bez stylů.
+> build frontendu. Bez internetu UI funguje, jen bez stylů. Od I26 se stejně načítají i Bootstrap Icons
+> 1.11.3 (jsDelivr) a písma z Google Fonts; bez nich se použije systémové písmo.
 
 > **I19 — Chyby v UI** (2026-12-01): Akce z formulářů zachytí doménovou výjimku a zobrazí hlášku po
 > redirectu (odmítnutí objednávky i s výpisem chybějícího zboží). Ostatní doménové chyby převádí
@@ -483,6 +490,12 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 > storno položky, odmítnutí, storno objednávky, vratku — dále přesun, inventuru s korekcí a obrat za
 > říjen–prosinec 2026. Vše syntetické (`example.com`).
 
+> **I26 — Vzhled UI** (2026-12-04): Vlastní vzhled nad Bootstrapem jen přes CSS proměnné v
+> `static/css/app.css` (bez buildu frontendu, T3 platí). Motiv: bělený buk a lakové barvy hraček, které
+> slouží výhradně jako signál stavu (viz kap. 6). Písma Bricolage Grotesque (nadpisy) a IBM Plex Sans
+> (text, zarovnané číslice). Třídy pro barvy štítků a šířku pruhu „dostupné / minimum“ vrací pomocník
+> `web/Ui` (`statusBadge`, `alertBadge`, `meterPercent`, `meterClass`).
+
 ---
 
 ## 9. Testy
@@ -490,6 +503,7 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 | Úroveň | Co | Kde |
 |--------|-----|-----|
 | Jednotkové (JUnit 5 + Mockito, bez DB) | výběr skladu (O1), potvrzení s dostatkem / nedostatkem zásob, pořadí zámků objednávka → stav, expedice a pohyb `ISSUE`, storno a uvolnění rezervace, storno poslední položky, snapshot ceny, vratka, přesun (i do stejného skladu, neaktivní produkt), inventura (pod rezervaci, záporná, bez poznámky), katalog (řádky stavu pro všechny sklady, unikátní kód i při souběhu, neexistující kategorie, mazání kategorie pod zámkem), zákazníci, invarianty entit | `AllocationPlannerTest`, `OrderServiceTest`, `StockServiceTest`, `CatalogServiceTest`, `CustomerServiceTest`, `DomainRulesTest` |
+| Jednotkové (prezentační pomocník) | šířka pruhu „dostupné / minimum“ (oříznutí na 0–100 %, nulové minimum), barva pruhu podle stavu | `web/UiTest` |
 | Integrační (Testcontainers, PostgreSQL 16) | celý životní cyklus objednávky + invariant `on_hand = SUM(pohyby)`, přesun a inventura, `CHECK` constraint, append-only trigger a zákaz mazání zákazníka, report obratu s M:N kategoriemi, **souběh dvou potvrzení o poslední kus**, **dvojité potvrzení / expedice téže objednávky a souběžné přesuny**, pojistky v DB z V2 (přechody stavů, neměnné položky, stav bez pohybu / rezervace bez alokace, unikátní kód), konzistence demo dat, stránky za přihlášením, validace formuláře, průchod objednávky přes UI, hlášky místo chyby 500 | `it/StockIntegrationTest`, `it/DatabaseIntegrityIntegrationTest`, `it/DemoDataIntegrationTest`, `it/WebIntegrationTest` |
 | Architektonický (ArchUnit) | směr závislostí `web → service → persistence`, nezávislý `domain`, žádný přístup k DB ve `web`, žádné HTTP v `service` | `ArchitectureTest` |
 
@@ -548,9 +562,10 @@ Při prvním startu Flyway vytvoří schéma a nahraje syntetická demo data (2 
     │   ├── db/migration/     # Flyway schéma (V1) a pojistky v DB (V2, I23)
     │   ├── db/demo/          # syntetická demo data (V1_1, V1_2; I1, I25)
     │   ├── templates/        # Thymeleaf šablony
-    │   └── static/css/
+    │   └── static/css/       # app.css — vzhled nad Bootstrapem (I26)
     └── test/java/cz/jakl/kppro/
         ├── service/, domain/ # jednotkové testy
+        ├── web/              # jednotkový test pomocníka šablon (Ui)
         ├── it/               # integrační testy (Testcontainers)
         └── ArchitectureTest.java
 ```
@@ -580,3 +595,4 @@ Sem se zapisují změny, se kterými přijde klient (vyučující) na cvičení,
 | 2026-12-01 | Kostra aplikace: Spring Boot 3.5, Dockerfile, Docker Compose (app + PostgreSQL 16), Maven wrapper, `.env.example`. | — |
 | 2026-12-01 | Implementace: schéma a demo data, doména, služby, webové UI s přihlášením, testy (jednotkové, integrační, ArchUnit). | rozhodnutí I1–I22 (kap. 8.4); kap. 4.1, 5.1, 6, 9–11 aktualizovány |
 | 2026-12-04 | Code review: souběžné akce nad stejnou objednávkou (dvojí rezervace / výdej), `mvnw` bez práva spuštění, přesun do stejného skladu končil chybou 500, matoucí hláška u záporné inventury. Opraveno; doplněny zámky řádků, pojistky v DB, CI, testy a demo data. | T5 rozšířeno, I23–I25; kap. 2, 9–11 |
+| 2026-12-04 | Nový vzhled UI: postranní menu, barevný kód stavů (lakové barvy), pruh „dostupné / minimum“ na přehledu, nová přihlašovací stránka, úpravy pro mobil. | I26, I18 doplněno; kap. 2, 6, 9, 11 |

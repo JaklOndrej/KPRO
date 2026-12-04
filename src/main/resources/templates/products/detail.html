@@ -6,17 +6,17 @@
 <main class="container" th:with="p=${detail.product()}">
     <div th:replace="~{fragments/layout :: flash}"></div>
 
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div class="page-head">
         <div>
-            <h1 class="h3 mb-1"><span th:text="${p.name}"></span>
-                <span th:if="${!p.active}" class="badge text-bg-secondary align-middle fs-6">neaktivní</span></h1>
-            <div class="text-muted"><code th:text="${p.code}"></code>
-                <span th:each="c : ${p.sortedCategories}" class="badge text-bg-light border ms-1" th:text="${c.name}"></span>
+            <h1 class="mb-1"><span th:text="${p.name}"></span>
+                <span th:if="${!p.active}" class="tag tag-muted tag-lg">neaktivní</span></h1>
+            <div class="mt-1"><span class="code me-2" th:text="${p.code}"></span>
+                <span th:each="c : ${p.sortedCategories}" class="chip" th:text="${c.name}"></span>
             </div>
         </div>
         <div class="d-flex flex-wrap gap-2 actions">
-            <a th:if="${p.active}" th:href="@{/stock/receipt(productId=${p.id})}" class="btn btn-sm btn-outline-success">Příjem</a>
-            <a th:if="${p.active}" th:href="@{/stock/transfer(productId=${p.id})}" class="btn btn-sm btn-outline-primary">Přesun</a>
+            <a th:if="${p.active}" th:href="@{/stock/receipt(productId=${p.id})}" class="btn btn-sm btn-outline-secondary"><span class="dot dot-in"></span>Příjem</a>
+            <a th:if="${p.active}" th:href="@{/stock/transfer(productId=${p.id})}" class="btn btn-sm btn-outline-secondary"><span class="dot dot-move"></span>Přesun</a>
             <a th:href="@{/products/{id}/edit(id=${p.id})}" class="btn btn-sm btn-outline-secondary">Upravit</a>
             <form th:action="@{/products/{id}/active(id=${p.id})}" method="post">
                 <input type="hidden" name="active" th:value="${!p.active}">
@@ -29,17 +29,18 @@
     <div class="row g-3 mb-4">
         <div class="col-md-5">
             <div class="card h-100"><div class="card-body">
-                <dl class="row mb-0">
-                    <dt class="col-6">Nákupní cena</dt><dd class="col-6 text-end" th:text="${@ui.money(p.purchasePrice)}"></dd>
-                    <dt class="col-6">Prodejní cena</dt><dd class="col-6 text-end" th:text="${@ui.money(p.salePrice)}"></dd>
-                    <dt class="col-6">Minimální zásoba</dt><dd class="col-6 text-end" th:text="${p.minStock} + ' ks'"></dd>
+                <dl class="facts">
+                    <div><dt>Nákupní cena</dt><dd th:text="${@ui.money(p.purchasePrice)}"></dd></div>
+                    <div><dt>Prodejní cena</dt><dd th:text="${@ui.money(p.salePrice)}"></dd></div>
+                    <div><dt>Minimální zásoba</dt><dd th:text="${p.minStock} + ' ks'"></dd></div>
                 </dl>
                 <p class="mt-3 mb-0 small text-muted" th:if="${p.description}" th:text="${p.description}"></p>
             </div></div>
         </div>
         <div class="col-md-7">
             <div class="card h-100"><div class="card-body">
-                <h2 class="h6">Stav po skladech</h2>
+                <h2 class="h6 mb-2">Stav po skladech</h2>
+                <div class="table-responsive">
                 <table class="table table-sm mb-0">
                     <thead><tr><th>Sklad</th><th class="num">Skladem</th><th class="num">Rezervováno</th><th class="num">Dostupné</th></tr></thead>
                     <tbody>
@@ -59,12 +60,13 @@
                     </tr>
                     </tfoot>
                 </table>
+                </div>
             </div></div>
         </div>
     </div>
 
-    <h2 class="h5">Historie pohybů</h2>
-    <p class="text-muted small">Každá změna stavu je zapsaná jako pohyb — součet pohybů = stav skladem.</p>
+    <h2 class="section-title">Historie pohybů</h2>
+    <p class="note">Každá změna stavu je zapsaná jako pohyb — součet pohybů = stav skladem.</p>
     <div th:replace="~{fragments/movements :: table(${detail.movements()}, false)}"></div>
 </main>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>

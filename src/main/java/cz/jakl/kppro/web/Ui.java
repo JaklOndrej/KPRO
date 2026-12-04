@@ -39,12 +39,12 @@ public class Ui {
 
     public String statusBadge(OrderStatus s) {
         return switch (s) {
-            case NEW -> "text-bg-secondary";
-            case CONFIRMED -> "text-bg-info";
-            case PAID -> "text-bg-primary";
-            case SHIPPED -> "text-bg-success";
-            case CANCELLED -> "text-bg-dark";
-            case REJECTED -> "text-bg-danger";
+            case NEW -> "tag-new";
+            case CONFIRMED -> "tag-confirmed";
+            case PAID -> "tag-paid";
+            case SHIPPED -> "tag-shipped";
+            case CANCELLED -> "tag-cancelled";
+            case REJECTED -> "tag-rejected";
         };
     }
 
@@ -65,9 +65,9 @@ public class Ui {
             return "";
         }
         return switch (alert) {
-            case OUT -> "text-bg-danger";
-            case LOW -> "text-bg-warning";
-            case OK -> "text-bg-success";
+            case OUT -> "tag-out";
+            case LOW -> "tag-low";
+            case OK -> "tag-ok";
         };
     }
 
@@ -79,6 +79,29 @@ public class Ui {
             case OUT -> "Není skladem";
             case LOW -> "Pod minimem";
             case OK -> "OK";
+        };
+    }
+
+    /**
+     * Šířka měřáku „kolik z minima mám“ v procentech (0–100).
+     * Plný měřák = dostupné množství dosahuje minimální zásoby.
+     */
+    public long meterPercent(long available, int minStock) {
+        if (minStock <= 0) {
+            return available > 0 ? 100 : 0;
+        }
+        long pct = Math.round(available * 100.0 / minStock);
+        return Math.clamp(pct, 0, 100);
+    }
+
+    public String meterClass(StockAlert alert) {
+        if (alert == null) {
+            return "";
+        }
+        return switch (alert) {
+            case OUT -> "out";
+            case LOW -> "low";
+            case OK -> "ok";
         };
     }
 

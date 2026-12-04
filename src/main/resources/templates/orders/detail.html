@@ -6,16 +6,16 @@
 <main class="container" th:with="st=${order.status.name()}">
     <div th:replace="~{fragments/layout :: flash}"></div>
 
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div class="page-head">
         <div>
-            <h1 class="h3 mb-1">
+            <h1 class="mb-1">
                 <span th:text="${order.number}"></span>
-                <span class="badge align-middle fs-6" th:classappend="${@ui.statusBadge(order.status)}" th:text="${order.status.label()}"></span>
+                <span class="tag tag-lg" th:classappend="${@ui.statusBadge(order.status)}" th:text="${order.status.label()}"></span>
             </h1>
-            <div class="text-muted">
-                <a th:href="@{/customers/{id}(id=${order.customer.id})}" th:text="${order.customer.name}"></a>
-                · založena <span th:text="${@ui.dateTime(order.createdAt)}"></span>
-                <span th:if="${order.shippedAt}"> · expedována <span th:text="${@ui.dateTime(order.shippedAt)}"></span></span>
+            <div class="sub">
+                <a th:href="@{/customers/{id}(id=${order.customer.id})}" th:text="${order.customer.name}"></a>,
+                založena <span th:text="${@ui.dateTime(order.createdAt)}"></span><span th:if="${order.shippedAt}">,
+                expedována <span th:text="${@ui.dateTime(order.shippedAt)}"></span></span>
             </div>
             <div class="small mt-1" th:if="${order.note}" th:text="${order.note}"></div>
         </div>
@@ -40,7 +40,7 @@
         </div>
     </div>
 
-    <h2 class="h5">Položky</h2>
+    <h2 class="section-title">Položky</h2>
     <div class="table-responsive">
         <table class="table table-sm align-middle">
             <thead>
@@ -52,16 +52,16 @@
             <tbody>
             <tr th:each="i : ${order.items}" th:classappend="${i.cancelled} ? 'text-decoration-line-through text-muted'">
                 <td>
-                    <a th:href="@{/products/{id}(id=${i.product.id})}" th:text="${i.product.code}"></a>
+                    <a class="code" th:href="@{/products/{id}(id=${i.product.id})}" th:text="${i.product.code}"></a>
                     <span th:text="${i.product.name}"></span>
-                    <span th:if="${i.cancelled}" class="badge text-bg-dark">stornováno</span>
-                    <span th:if="${i.returnedQuantity > 0}" class="badge text-bg-warning" th:text="'vráceno ' + ${i.returnedQuantity} + ' ks'"></span>
+                    <span th:if="${i.cancelled}" class="tag tag-cancelled">stornováno</span>
+                    <span th:if="${i.returnedQuantity > 0}" class="tag tag-low" th:text="'vráceno ' + ${i.returnedQuantity} + ' ks'"></span>
                 </td>
                 <td class="num" th:text="${i.quantity}"></td>
                 <td class="num" th:text="${@ui.money(i.unitPrice)}"></td>
                 <td class="num" th:text="${@ui.money(i.lineTotal)}"></td>
                 <td>
-                    <span th:each="a : ${detail.allocationsOf(i)}" class="badge text-bg-light border me-1"
+                    <span th:each="a : ${detail.allocationsOf(i)}" class="chip"
                           th:text="${a.warehouse.code} + ': ' + ${a.quantity} + ' ks'"></span>
                 </td>
                 <td class="text-end actions">
@@ -86,7 +86,7 @@
                     </form>
                 </td>
             </tr>
-            <tr th:if="${#lists.isEmpty(order.items)}"><td colspan="6" class="text-muted">Objednávka zatím nemá položky.</td></tr>
+            <tr th:if="${#lists.isEmpty(order.items)}"><td colspan="6" class="empty">Objednávka zatím nemá položky.</td></tr>
             </tbody>
             <tfoot>
             <tr class="fw-semibold"><td colspan="3">Celkem</td><td class="num" th:text="${@ui.money(order.total)}"></td><td colspan="2"></td></tr>
@@ -94,8 +94,8 @@
         </table>
     </div>
 
-    <div th:if="${st == 'NEW'}" class="card card-body mb-4">
-        <h3 class="h6">Přidat položku</h3>
+    <div th:if="${st == 'NEW'}" class="card form-card mb-4">
+        <h3 class="h6 mb-3">Přidat položku</h3>
         <form th:action="@{/orders/{id}/items(id=${order.id})}" method="post" class="row g-2">
             <div class="col-12 col-md-6">
                 <select name="productId" class="form-select" required aria-label="Produkt">
@@ -113,7 +113,7 @@
             Dostupnost se ověří až při potvrzení — když něco chybí, objednávka se odmítne celá.</p>
     </div>
 
-    <h2 class="h5">Historie</h2>
+    <h2 class="section-title">Historie</h2>
     <div class="table-responsive">
         <table class="table table-sm">
             <thead><tr><th>Kdy</th><th>Stav</th><th>Poznámka</th></tr></thead>
