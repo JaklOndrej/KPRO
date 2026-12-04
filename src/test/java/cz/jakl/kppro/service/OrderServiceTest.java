@@ -48,6 +48,7 @@ class OrderServiceTest {
     private CustomerOrder newOrderWith(int quantity) {
         CustomerOrder order = order(1, customer);
         item(order, 11, kaca, quantity);
+        when(orders.lockById(1L)).thenReturn(Optional.of(order));
         when(orders.findWithItems(1L)).thenReturn(Optional.of(order));
         return order;
     }
@@ -74,6 +75,29 @@ class OrderServiceTest {
                     assertThat(a.getQuantity()).isEqualTo(3);
                 });
         verifyNoInteractions(movements);                       // rezervace se nelogují jako pohyb (O13)
+    }
+
+    @Test
+    void confirmLocksOrderRowBeforeStockLevels() {
+        newOrderWith(1);
+        when(stockLevels.lockByProductIds(anyCollection())).thenReturn(List.of(level(kaca, hk, 5, 0)));
+        when(warehouses.findAllByOrderByPriorityAscIdAsc()).thenReturn(List.of(hk));
+
+        service.confirm(1);
+
+        // pevné pořadí zámků objednávka → stav zásob brání dvojímu potvrzení i deadlocku (T5)
+        var inOrder = inOrder(orders, stockLevels);
+        inOrder.verify(orders).lockById(1L);
+        inOrder.verify(orders).findWithItems(1L);
+        inOrder.verify(stockLevels).lockByProductIds(anyCollection());
+    }
+
+    @Test
+    void unknownOrderIsNotFoundBeforeAnythingElseHappens() {
+        when(orders.lockById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.confirm(99)).isInstanceOf(NotFoundException.class);
+        verifyNoInteractions(stockLevels, history);
     }
 
     @Test
@@ -166,8 +190,9 @@ class OrderServiceTest {
     @Test
     void addItemCopiesCurrentPriceAndLaterPriceChangeDoesNotAffectIt() {
         CustomerOrder order = order(1, customer);
+        when(orders.lockById(1L)).thenReturn(Optional.of(order));
         when(orders.findWithItems(1L)).thenReturn(Optional.of(order));
-        when(products.findById(10L)).thenReturn(Optional.of(kaca));
+        when(products.lockForShare(10L)).thenReturn(Optional.of(kaca));
 
         OrderItem item = service.addItem(1, 10, 2, null);
         kaca.update(kaca.getCode(), kaca.getName(), null, kaca.getPurchasePrice(), new BigDecimal("199.00"), 0);
@@ -188,14 +213,14 @@ class OrderServiceTest {
     void inactiveProductCannotBeOrdered() {
         newOrderWith(1);
         kaca.deactivate();
-        when(products.findById(10L)).thenReturn(Optional.of(kaca));
+        when(products.lockForShare(10L)).thenReturn(Optional.of(kaca));
 
         assertThatThrownBy(() -> service.addItem(1, 10, 1, null)).isInstanceOf(BusinessRuleException.class);
     }
 
     @Test
     void inactiveCustomerCannotOrder() {
-        when(customers.findById(100L)).thenReturn(Optional.of(customer(100, false)));
+        when(customers.lockForShare(100L)).thenReturn(Optional.of(customer(100, false)));
 
         assertThatThrownBy(() -> service.create(100, null)).isInstanceOf(BusinessRuleException.class);
         verify(orders, never()).save(any());

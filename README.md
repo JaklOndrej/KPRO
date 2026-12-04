@@ -7,8 +7,9 @@ Zvolené zadání: **B — Sklad pro malý e-shop**.
 > rozhodnutí, otevřené otázky, změny a stav. Pravidla spolupráce s AI agentem jsou
 > v [AGENTS.md](AGENTS.md).
 
-**Stav:** funkční požadavky F1–F8 a pravidla R1–R4 jsou implementované a otestované (42 testů).
-Chybí: push na GitHub (M5) a PDF dokumentace v `docs/` (M6) — viz [kap. 2](#2-povinné-minimum-předmětu).
+**Stav:** funkční požadavky F1–F8 a pravidla R1–R4 jsou implementované a otestované (82 testů),
+klíčová pravidla hlídá i databáze (I23), testy běží v GitHub Actions při každém push (I24).
+Chybí: PDF dokumentace v `docs/` (M6) — viz [kap. 2](#2-povinné-minimum-předmětu).
 
 ---
 
@@ -81,9 +82,9 @@ Všechny body jsou rozhodnuty — viz [8.1 Body ze zadání](#81-body-ze-zadán�
 |---|-----------|----------------|------|
 | M1 | Tři vrstvy, závislosti jen jedním směrem; žádné SQL v obsluze endpointu | balíčky `web` → `service` → `persistence`, hlídá `ArchitectureTest` (kap. 3) | ☑ |
 | M2 | Relační DB v Dockeru, schéma ve verzovaných migracích, ≥ 5 entit, ≥ 1 vazba M:N | PostgreSQL 16 + Flyway; 13 tabulek, M:N produkt↔kategorie a objednávka↔produkt (kap. 4) | ☑ |
-| M3 | Jednotkové testy aplikační logiky + ≥ 1 integrační test proti DB | 27 jednotkových, 11 integračních (Testcontainers), 4 ArchUnit (kap. 9) | ☑ |
+| M3 | Jednotkové testy aplikační logiky + ≥ 1 integrační test proti DB | 49 jednotkových, 29 integračních (Testcontainers), 4 ArchUnit (kap. 9) | ☑ |
 | M4 | `docker compose up` a aplikace běží, bez nepopsaných ručních kroků | kap. 10 | ☑ |
-| M5 | Průběžné commity a pushe na GitHub | lokálně průběžné commity; vzdálený repozitář a push zatím ne | ☐ |
+| M5 | Průběžné commity a pushe na GitHub | repozitář na GitHubu, CI v GitHub Actions (I24) | ☑ |
 | M6 | Technická dokumentace (PDF v `docs/`, 8–15 stran) | zatím nevznikla; podklady jsou v tomto README | ☐ |
 
 **Technická dokumentace (`docs/*.pdf`) musí obsahovat:** titulní stranu (název, zadání, autor,
@@ -288,8 +289,12 @@ Server-side UI (Thymeleaf + Bootstrap, T3), vše za přihlášením (O9). Respon
 
 Každý bod má návrh; po rozhodnutí se přesune do [8. Rozhodnutí](#8-rozhodnutí) (1–2 věty: jak a proč).
 
-*Momentálně nic otevřeného.* Všechny body ze zadání (O1–O5), z návrhu (O6–O13) i technické
-(T1–T7) byly rozhodnuty 2026-12-01, viz kap. 8. Nové otevřené body se zapisují sem.
+Body ze zadání (O1–O5), z návrhu (O6–O13) i technické (T1–T7) byly rozhodnuty 2026-12-01, viz kap. 8.
+
+> **O14 — Vratky v obratu** (otevřeno 2026-12-04): Report obratu (F8) dnes počítá celé množství
+> expedované položky, vratky (`returned_quantity`) neodečítá. Návrh: odečíst vrácené kusy v měsíci
+> expedice (obrat = `(quantity − returned_quantity) × unit_price`) — jednoduché, ale mění už
+> „uzavřený“ měsíc. Alternativa: odečíst v měsíci vratky (vyžaduje datum vratky z pohybu `RETURN`).
 
 ---
 
@@ -358,8 +363,13 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 
 > **T4 — Databáze a migrace** (2026-12-01): PostgreSQL 16 + Flyway (verzované SQL skripty).
 
-> **T5 — Souběh** (2026-12-01): Pesimistický zámek řádků `StockLevel` (`SELECT … FOR UPDATE`)
-> v transakci služby — jednodušší vysvětlit, uživatelů je málo.
+> **T5 — Souběh** (2026-12-01, rozšířeno 2026-12-04): Pesimistický zámek řádků `StockLevel`
+> (`SELECT … FOR UPDATE`) v transakci služby — jednodušší vysvětlit, uživatelů je málo. Doplněno:
+> každá změna objednávky nejdřív zamkne její řádek (jinak šlo dvojklikem objednávku potvrdit / expedovat
+> dvakrát a zarezervovat / vydat zboží dvakrát); pořadí zámků je vždy objednávka → stav zásob.
+> Úprava a (de)aktivace produktu, zákazníka a kategorie zamyká jejich řádek `FOR UPDATE`; přidání
+> produktu do objednávky, příjem a přesun drží na produktu `FOR SHARE`, založení objednávky na
+> zákazníkovi `FOR SHARE` — deaktivace tak nemůže proběhnout „mezi“ kontrolou a zápisem.
 
 > **T6 — Testovací data** (2026-12-01): Syntetická data ve Flyway migraci (2 sklady, ~20 produktů,
 > kategorie, zákazníci).
@@ -452,21 +462,44 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 > `TRUNCATE`. Testy proto vyžadují běžící Docker. Souběh se testuje dvěma vlákny, která potvrzují
 > objednávky o poslední kus.
 
+> **I23 — Pravda v databázi** (2026-12-04): Migrace `V2__db_integrity.sql` přenáší klíčová pravidla do DB,
+> aby platila i při souběhu a při zápisu mimo aplikaci; aplikace je dál kontroluje kvůli srozumitelným
+> hláškám. (1) Unikátní kód produktu a název kategorie bez ohledu na velikost písmen (index na `lower()`;
+> služba převede porušení na doménovou chybu). (2) Trigger povolí jen přechody stavu objednávky z kap. 5.1
+> a nedovolí změnit číslo, zákazníka a datum založení. (3) Položky objednávky lze přidat / odebrat jen ve
+> stavu `NEW`; produkt, množství a cena jsou neměnné (R2), storno položky je nevratné, vrácené množství jen
+> roste. (4) Odložený (`DEFERRABLE INITIALLY DEFERRED`) trigger při `COMMIT` ověří u každého změněného
+> `stock_level`, že `on_hand = SUM(pohyby)` a `reserved = SUM(alokace aktivních položek potvrzených /
+> zaplacených objednávek)` (kap. 4.4). Kontrola běží jen při změně `stock_level` — aplikace ho mění vždy
+> spolu s pohyby a alokacemi. Demo data (`V1_1`, `V1_2`) se nahrávají před `V2` a konzistenci si udržují
+> sama; ověřuje to `DemoDataIntegrationTest`.
+
+> **I24 — CI** (2026-12-04): GitHub Actions (`.github/workflows/ci.yml`) při každém push a PR spustí
+> `./mvnw verify` na Temurin JDK 25 (všechny testy včetně Testcontainers — Docker je na `ubuntu-latest`)
+> a zkusí sestavit Docker image. `mvnw` má v gitu příznak spustitelnosti.
+
+> **I25 — Další demo data** (2026-12-04): `db/demo/V1_2__more_demo_data.sql` přidává 3 kategorie,
+> 12 produktů, 6 zákazníků (1 neaktivní) a objednávky ve všech stavech — rozdělenou alokaci mezi sklady,
+> storno položky, odmítnutí, storno objednávky, vratku — dále přesun, inventuru s korekcí a obrat za
+> říjen–prosinec 2026. Vše syntetické (`example.com`).
+
 ---
 
 ## 9. Testy
 
 | Úroveň | Co | Kde |
 |--------|-----|-----|
-| Jednotkové (JUnit 5 + Mockito, bez DB) | výběr skladu (O1), potvrzení s dostatkem / nedostatkem zásob, expedice a pohyb `ISSUE`, storno a uvolnění rezervace, storno poslední položky, snapshot ceny, vratka, přesun, inventura, zákaz inventury pod rezervaci, invarianty entit | `AllocationPlannerTest`, `OrderServiceTest`, `StockServiceTest`, `DomainRulesTest` |
-| Integrační (Testcontainers, PostgreSQL 16) | celý životní cyklus objednávky + invariant `on_hand = SUM(pohyby)`, přesun a inventura, `CHECK` constraint, append-only trigger a zákaz mazání zákazníka, report obratu s M:N kategoriemi, **souběh dvou potvrzení o poslední kus**, stránky za přihlášením, validace formuláře | `it/StockIntegrationTest`, `it/WebIntegrationTest` |
+| Jednotkové (JUnit 5 + Mockito, bez DB) | výběr skladu (O1), potvrzení s dostatkem / nedostatkem zásob, pořadí zámků objednávka → stav, expedice a pohyb `ISSUE`, storno a uvolnění rezervace, storno poslední položky, snapshot ceny, vratka, přesun (i do stejného skladu, neaktivní produkt), inventura (pod rezervaci, záporná, bez poznámky), katalog (řádky stavu pro všechny sklady, unikátní kód i při souběhu, neexistující kategorie, mazání kategorie pod zámkem), zákazníci, invarianty entit | `AllocationPlannerTest`, `OrderServiceTest`, `StockServiceTest`, `CatalogServiceTest`, `CustomerServiceTest`, `DomainRulesTest` |
+| Integrační (Testcontainers, PostgreSQL 16) | celý životní cyklus objednávky + invariant `on_hand = SUM(pohyby)`, přesun a inventura, `CHECK` constraint, append-only trigger a zákaz mazání zákazníka, report obratu s M:N kategoriemi, **souběh dvou potvrzení o poslední kus**, **dvojité potvrzení / expedice téže objednávky a souběžné přesuny**, pojistky v DB z V2 (přechody stavů, neměnné položky, stav bez pohybu / rezervace bez alokace, unikátní kód), konzistence demo dat, stránky za přihlášením, validace formuláře, průchod objednávky přes UI, hlášky místo chyby 500 | `it/StockIntegrationTest`, `it/DatabaseIntegrityIntegrationTest`, `it/DemoDataIntegrationTest`, `it/WebIntegrationTest` |
 | Architektonický (ArchUnit) | směr závislostí `web → service → persistence`, nezávislý `domain`, žádný přístup k DB ve `web`, žádné HTTP v `service` | `ArchitectureTest` |
 
 Spuštění (potřebuje JDK 25 a běžící Docker kvůli Testcontainers; Maven se stáhne sám):
 
 ```bash
-./mvnw test          # Windows: mvnw.cmd test
+./mvnw verify        # Windows: mvnw.cmd verify
 ```
+
+Stejný příkaz spouští GitHub Actions při každém push a PR (I24).
 
 ---
 
@@ -488,8 +521,8 @@ docker compose up --build
   | `admin` | `admin-demo` |
   | `sklad` | `sklad-demo` |
 
-Při prvním startu Flyway vytvoří schéma a nahraje syntetická demo data (2 sklady, 20 produktů,
-6 kategorií, 4 zákazníci, ukázkové objednávky). Od nuly: `docker compose down -v` (smaže i data).
+Při prvním startu Flyway vytvoří schéma a nahraje syntetická demo data (2 sklady, 32 produktů,
+9 kategorií, 10 zákazníků, 14 objednávek ve všech stavech, přesun, inventura, vratka — I25). Od nuly: `docker compose down -v` (smaže i data).
 
 ---
 
@@ -503,6 +536,7 @@ Při prvním startu Flyway vytvoří schéma a nahraje syntetická demo data (2 
 ├── Dockerfile                # vícefázový build (Maven → JRE 25)
 ├── .env.example              # vzor proměnných prostředí (bez skutečných hesel)
 ├── mvnw, mvnw.cmd, .mvn/     # Maven wrapper
+├── .github/workflows/ci.yml  # CI: build + testy + Docker image (I24)
 ├── docs/                     # technická dokumentace (PDF) — zatím chybí
 └── src/
     ├── main/java/cz/jakl/kppro/
@@ -511,8 +545,8 @@ Při prvním startu Flyway vytvoří schéma a nahraje syntetická demo data (2 
     │   ├── domain/           # entity, enumy, doménové výjimky, read-modely reportů (sdílené, I8)
     │   └── persistence/      # Spring Data repozitáře, dotazy pro reporty
     ├── main/resources/
-    │   ├── db/migration/     # Flyway schéma (V1)
-    │   ├── db/demo/          # syntetická demo data (V1_1, I1)
+    │   ├── db/migration/     # Flyway schéma (V1) a pojistky v DB (V2, I23)
+    │   ├── db/demo/          # syntetická demo data (V1_1, V1_2; I1, I25)
     │   ├── templates/        # Thymeleaf šablony
     │   └── static/css/
     └── test/java/cz/jakl/kppro/
@@ -545,3 +579,4 @@ Sem se zapisují změny, se kterými přijde klient (vyučující) na cvičení,
 | 2026-12-01 | Schváleny návrhy O1–O13 a T1–T7; Java 21 změněna na Java 25. | kap. 7 a 8, kap. 3.2 |
 | 2026-12-01 | Kostra aplikace: Spring Boot 3.5, Dockerfile, Docker Compose (app + PostgreSQL 16), Maven wrapper, `.env.example`. | — |
 | 2026-12-01 | Implementace: schéma a demo data, doména, služby, webové UI s přihlášením, testy (jednotkové, integrační, ArchUnit). | rozhodnutí I1–I22 (kap. 8.4); kap. 4.1, 5.1, 6, 9–11 aktualizovány |
+| 2026-12-04 | Code review: souběžné akce nad stejnou objednávkou (dvojí rezervace / výdej), `mvnw` bez práva spuštění, přesun do stejného skladu končil chybou 500, matoucí hláška u záporné inventury. Opraveno; doplněny zámky řádků, pojistky v DB, CI, testy a demo data. | T5 rozšířeno, I23–I25; kap. 2, 9–11 |

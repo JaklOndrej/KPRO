@@ -15,6 +15,8 @@ import java.util.stream.Collectors;
 /**
  * Životní cyklus objednávky (README 5.1). Každá veřejná metoda = jeden use-case = jedna transakce.
  * Rezervace při potvrzení, fyzický odečet ({@code ISSUE}) až při expedici (O2).
+ * Každá změna začíná zámkem řádku objednávky ({@link #loadForUpdate}); pořadí zámků je vždy
+ * objednávka → stavy zásob, takže souběžné transakce nemohou uváznout (T5).
  */
 @Service
 @Transactional
@@ -64,7 +66,7 @@ public class OrderService {
     // ------------------------------------------------------------------ založení a položky
 
     public CustomerOrder create(long customerId, String note) {
-        Customer customer = customers.findById(customerId)
+        Customer customer = customers.lockForShare(customerId)
                 .orElseThrow(() -> new NotFoundException("Zákazník", customerId));
         if (!customer.isActive()) {
             throw new BusinessRuleException("Neaktivní zákazník nemůže vytvořit objednávku.");
@@ -81,9 +83,9 @@ public class OrderService {
      * (sleva); pozdější změna ceníku ji už neovlivní.
      */
     public OrderItem addItem(long orderId, long productId, int quantity, BigDecimal unitPrice) {
-        CustomerOrder order = load(orderId);
+        CustomerOrder order = loadForUpdate(orderId);
         requireStatus(order, OrderStatus.NEW, "upravovat");
-        Product product = products.findById(productId)
+        Product product = products.lockForShare(productId)
                 .orElseThrow(() -> new NotFoundException("Produkt", productId));
         if (!product.isActive()) {
             throw new BusinessRuleException("Neaktivní produkt " + product.getCode() + " nelze objednat.");
@@ -99,7 +101,7 @@ public class OrderService {
     }
 
     public void removeItem(long orderId, long itemId) {
-        CustomerOrder order = load(orderId);
+        CustomerOrder order = loadForUpdate(orderId);
         requireStatus(order, OrderStatus.NEW, "upravovat");
         order.removeItem(findItem(order, itemId));
     }
@@ -112,7 +114,7 @@ public class OrderService {
      * Odmítnutí není výjimka, protože stav REJECTED se musí uložit.
      */
     public ConfirmationResult confirm(long orderId) {
-        CustomerOrder order = load(orderId);
+        CustomerOrder order = loadForUpdate(orderId);
         requireTransition(order, OrderStatus.CONFIRMED, "potvrdit");
         List<OrderItem> items = order.getActiveItems();
         if (items.isEmpty()) {
@@ -151,7 +153,7 @@ public class OrderService {
     }
 
     public void markPaid(long orderId) {
-        CustomerOrder order = load(orderId);
+        CustomerOrder order = loadForUpdate(orderId);
         OffsetDateTime now = now();
         OrderStatus from = order.changeStatus(OrderStatus.PAID, now, "označit jako zaplacenou");
         recordHistory(order, from, OrderStatus.PAID, now, "Zaplaceno");
@@ -159,7 +161,7 @@ public class OrderService {
 
     /** Expedice: pro každou alokaci pohyb ISSUE, sníží se fyzický stav i rezervace (O2, F5). */
     public void ship(long orderId) {
-        CustomerOrder order = load(orderId);
+        CustomerOrder order = loadForUpdate(orderId);
         requireTransition(order, OrderStatus.SHIPPED, "expedovat");
         List<OrderItemAllocation> toIssue = activeAllocations(order);
         Map<StockLevelId, StockLevel> levels = lockLevels(productIdsOf(toIssue));
@@ -175,7 +177,7 @@ public class OrderService {
 
     /** Storno celé objednávky; uvolní rezervace. Po expedici už jen vratka (O5). */
     public void cancel(long orderId, String reason) {
-        CustomerOrder order = load(orderId);
+        CustomerOrder order = loadForUpdate(orderId);
         requireTransition(order, OrderStatus.CANCELLED, "stornovat");
         if (order.getStatus().holdsReservation()) {
             releaseReservations(activeAllocations(order));
@@ -190,7 +192,7 @@ public class OrderService {
      * když nezbude žádná aktivní položka, stornuje se celá objednávka.
      */
     public void cancelItem(long orderId, long itemId, String reason) {
-        CustomerOrder order = load(orderId);
+        CustomerOrder order = loadForUpdate(orderId);
         if (!order.getStatus().holdsReservation()) {
             throw new InvalidOrderStateException(order.getStatus(), "stornovat položku");
         }
@@ -213,7 +215,7 @@ public class OrderService {
 
     /** Vratka expedovaného zboží (reklamace): pohyb RETURN do zvoleného skladu. */
     public void returnItem(long orderId, long itemId, int quantity, long warehouseId, String reason) {
-        CustomerOrder order = load(orderId);
+        CustomerOrder order = loadForUpdate(orderId);
         requireStatus(order, OrderStatus.SHIPPED, "vracet");
         if (reason == null || reason.isBlank()) {
             throw new BusinessRuleException("Vratka musí mít důvod.");
@@ -239,6 +241,12 @@ public class OrderService {
 
     private CustomerOrder load(long orderId) {
         return orders.findWithItems(orderId).orElseThrow(() -> new NotFoundException("Objednávka", orderId));
+    }
+
+    /** Zamkne řádek objednávky a teprve pak ji načte i s položkami — vidí tedy vždy poslední stav. */
+    private CustomerOrder loadForUpdate(long orderId) {
+        orders.lockById(orderId).orElseThrow(() -> new NotFoundException("Objednávka", orderId));
+        return load(orderId);
     }
 
     private static OrderItem findItem(CustomerOrder order, long itemId) {

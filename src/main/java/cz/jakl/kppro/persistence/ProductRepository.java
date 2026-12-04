@@ -1,7 +1,9 @@
 package cz.jakl.kppro.persistence;
 
 import cz.jakl.kppro.domain.Product;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
@@ -27,4 +29,17 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     @Query("select p from Product p left join fetch p.categories where p.id = :id")
     Optional<Product> findWithCategories(Long id);
+
+    /** Zamkne produkt pro změnu ({@code FOR UPDATE}) — úprava, (de)aktivace. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Product p where p.id = :id")
+    Optional<Product> lockForUpdate(Long id);
+
+    /**
+     * Sdílený zámek ({@code FOR SHARE}): produkt se nesmí změnit (např. deaktivovat), dokud transakce,
+     * která na jeho stavu závisí (přidání do objednávky, příjem), neskončí.
+     */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select p from Product p where p.id = :id")
+    Optional<Product> lockForShare(Long id);
 }

@@ -3,6 +3,7 @@ package cz.jakl.kppro.service;
 import cz.jakl.kppro.domain.*;
 import cz.jakl.kppro.domain.report.ProductStockSummary;
 import cz.jakl.kppro.persistence.*;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,12 +11,20 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-/** Produkty a kategorie (F1). */
+/**
+ * Produkty a kategorie (F1). Unikátnost kódu produktu a názvu kategorie (bez ohledu na velikost
+ * písmen) hlídá DB index; kontrola zde jen dává hezčí hlášku, při souběhu rozhodne DB.
+ */
 @Service
 @Transactional
 public class CatalogService {
+
+    /** Unikátní indexy z migrace V2 (bez ohledu na velikost písmen). */
+    static final String UX_PRODUCT_CODE = "ux_product_code_ci";
+    static final String UX_CATEGORY_NAME = "ux_category_name_ci";
 
     private final ProductRepository products;
     private final CategoryRepository categories;
@@ -64,8 +73,9 @@ public class CatalogService {
     public Product createProduct(ProductData data) {
         validate(data);
         requireUniqueCode(data.code(), null);
-        Product product = products.save(new Product(data.code().trim(), data.name().trim(), blankToNull(data.description()),
-                data.purchasePrice(), data.salePrice(), data.minStock()));
+        Product product = guardUnique(UX_PRODUCT_CODE, duplicateCode(data.code()),
+                () -> products.save(new Product(data.code().trim(), data.name().trim(), blankToNull(data.description()),
+                        data.purchasePrice(), data.salePrice(), data.minStock())));
         product.replaceCategories(loadCategories(data.categoryIds()));
         // řádek stavu pro každý sklad (I3)
         for (Warehouse w : warehouses.findAll()) {
@@ -77,18 +87,22 @@ public class CatalogService {
     /** Změna ceníku neovlivní ceny v existujících objednávkách — ty mají snapshot (R2). */
     public Product updateProduct(long productId, ProductData data) {
         validate(data);
+        products.lockForUpdate(productId).orElseThrow(() -> new NotFoundException("Produkt", productId));
         Product product = products.findWithCategories(productId)
                 .orElseThrow(() -> new NotFoundException("Produkt", productId));
         requireUniqueCode(data.code(), productId);
         product.update(data.code().trim(), data.name().trim(), blankToNull(data.description()),
                 data.purchasePrice(), data.salePrice(), data.minStock());
         product.replaceCategories(loadCategories(data.categoryIds()));
-        return product;
+        return guardUnique(UX_PRODUCT_CODE, duplicateCode(data.code()), () -> {
+            products.flush();
+            return product;
+        });
     }
 
     /** Produkt se nemaže, jen deaktivuje (O12). */
     public void setProductActive(long productId, boolean active) {
-        Product product = products.findById(productId).orElseThrow(() -> new NotFoundException("Produkt", productId));
+        Product product = products.lockForUpdate(productId).orElseThrow(() -> new NotFoundException("Produkt", productId));
         if (active) {
             product.activate();
         } else {
@@ -120,19 +134,24 @@ public class CatalogService {
     public Category createCategory(String name, String description) {
         String n = requireName(name);
         requireUniqueCategory(n, null);
-        return categories.save(new Category(n, blankToNull(description)));
+        return guardUnique(UX_CATEGORY_NAME, duplicateCategory(n),
+                () -> categories.save(new Category(n, blankToNull(description))));
     }
 
     public void updateCategory(long id, String name, String description) {
-        Category category = getCategory(id);
+        Category category = lockCategory(id);
         String n = requireName(name);
         requireUniqueCategory(n, id);
         category.update(n, blankToNull(description));
+        guardUnique(UX_CATEGORY_NAME, duplicateCategory(n), () -> {
+            categories.flush();
+            return category;
+        });
     }
 
     /** Smazat lze jen prázdnou kategorii, aby se nezměnily reporty obratu. */
     public void deleteCategory(long id) {
-        Category category = getCategory(id);
+        Category category = lockCategory(id);
         if (categories.countProducts(id) > 0) {
             throw new BusinessRuleException("Kategorii „" + category.getName() + "“ nelze smazat, obsahuje produkty.");
         }
@@ -159,7 +178,7 @@ public class CatalogService {
         products.findByCodeIgnoreCase(code.trim())
                 .filter(p -> !p.getId().equals(exceptId))
                 .ifPresent(p -> {
-                    throw new BusinessRuleException("Produkt s kódem " + code.trim() + " už existuje.");
+                    throw new BusinessRuleException(duplicateCode(code));
                 });
     }
 
@@ -167,8 +186,35 @@ public class CatalogService {
         categories.findByNameIgnoreCase(name)
                 .filter(c -> !c.getId().equals(exceptId))
                 .ifPresent(c -> {
-                    throw new BusinessRuleException("Kategorie „" + name + "“ už existuje.");
+                    throw new BusinessRuleException(duplicateCategory(name));
                 });
+    }
+
+    private static String duplicateCode(String code) {
+        return "Produkt s kódem " + code.trim() + " už existuje.";
+    }
+
+    private static String duplicateCategory(String name) {
+        return "Kategorie „" + name + "“ už existuje.";
+    }
+
+    /**
+     * Provede zápis; když ho DB odmítne kvůli danému unikátnímu indexu (souběžné založení stejného
+     * kódu), převede chybu na doménovou výjimku. Jiná porušení integrity propustí dál.
+     */
+    private static <T> T guardUnique(String constraint, String message, Supplier<T> write) {
+        try {
+            return write.get();
+        } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains(constraint)) {
+                throw new BusinessRuleException(message);
+            }
+            throw e;
+        }
+    }
+
+    private Category lockCategory(long id) {
+        return categories.lockForUpdate(id).orElseThrow(() -> new NotFoundException("Kategorie", id));
     }
 
     private Set<Category> loadCategories(Collection<Long> ids) {

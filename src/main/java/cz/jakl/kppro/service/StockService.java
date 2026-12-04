@@ -85,6 +85,9 @@ public class StockService {
         if (lines.isEmpty()) {
             throw new BusinessRuleException("Přesun nemá žádné položky.");
         }
+        if (fromWarehouseId == toWarehouseId) {
+            throw new BusinessRuleException("Zdrojový a cílový sklad musí být různé.");
+        }
         Warehouse from = warehouse(fromWarehouseId);
         Warehouse to = warehouse(toWarehouseId);
         StockTransfer transfer = transfers.save(new StockTransfer(from, to, now(), blankToNull(note)));
@@ -96,9 +99,11 @@ public class StockService {
             }
             qtyByProduct.merge(line.productId(), line.quantity(), Integer::sum);
         }
+        Map<Long, Product> productsById = new HashMap<>();
+        qtyByProduct.keySet().forEach(id -> productsById.put(id, activeProduct(id)));
         Map<StockLevelId, StockLevel> levels = lock(qtyByProduct.keySet());
         qtyByProduct.forEach((productId, qty) -> {
-            Product product = activeProduct(productId);
+            Product product = productsById.get(productId);
             StockLevel source = levels.get(new StockLevelId(productId, fromWarehouseId));
             if (source.getAvailable() < qty) {
                 throw new InsufficientStockException(List.of(
@@ -124,6 +129,9 @@ public class StockService {
         }
         if (note == null || note.isBlank()) {
             throw new BusinessRuleException("Inventura musí mít poznámku (důvod korekce).");
+        }
+        if (counted.values().stream().anyMatch(qty -> qty == null || qty < 0)) {
+            throw new BusinessRuleException("Napočítané množství nesmí být záporné.");
         }
         Warehouse warehouse = warehouse(warehouseId);
         StockCount count = counts.save(new StockCount(warehouse, now(), note.trim()));
@@ -166,8 +174,9 @@ public class StockService {
         return levels;
     }
 
+    /** Načte aktivní produkt se sdíleným zámkem — nejde ho deaktivovat, dokud operace neskončí. */
     private Product activeProduct(long productId) {
-        Product product = products.findById(productId).orElseThrow(() -> new NotFoundException("Produkt", productId));
+        Product product = products.lockForShare(productId).orElseThrow(() -> new NotFoundException("Produkt", productId));
         if (!product.isActive()) {
             throw new BusinessRuleException("Produkt " + product.getCode() + " je neaktivní.");
         }

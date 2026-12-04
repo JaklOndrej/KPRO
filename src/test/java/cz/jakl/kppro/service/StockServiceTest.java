@@ -42,6 +42,7 @@ class StockServiceTest {
         lenient().when(warehouses.findById(1L)).thenReturn(Optional.of(hk));
         lenient().when(warehouses.findById(2L)).thenReturn(Optional.of(trb));
         lenient().when(products.findById(10L)).thenReturn(Optional.of(kaca));
+        lenient().when(products.lockForShare(10L)).thenReturn(Optional.of(kaca));
         lenient().when(transfers.save(any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(counts.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
@@ -114,5 +115,46 @@ class StockServiceTest {
 
         assertThat(hkLevel.getOnHand()).isEqualTo(7);
         verify(movements).save(any(StockMovement.class));
+    }
+
+    @Test
+    void transferWithinSameWarehouseIsRejectedBeforeTouchingDatabase() {
+        assertThatThrownBy(() -> service.transfer(1, 1, List.of(new StockService.TransferLine(10, 1)), null))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("různé");
+        verifyNoInteractions(transfers, movements, stockLevels);
+    }
+
+    @Test
+    void transferOfInactiveProductIsRejected() {
+        kaca.deactivate();
+
+        assertThatThrownBy(() -> service.transfer(2, 1, List.of(new StockService.TransferLine(10, 1)), null))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("neaktivní");
+        verifyNoInteractions(movements);
+    }
+
+    @Test
+    void stockCountRejectsNegativeQuantity() {
+        assertThatThrownBy(() -> service.count(1, Map.of(10L, -1), "inventura"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("záporné");
+        verifyNoInteractions(counts, movements);
+    }
+
+    @Test
+    void stockCountRequiresNote() {
+        assertThatThrownBy(() -> service.count(1, Map.of(10L, 3), " "))
+                .isInstanceOf(BusinessRuleException.class);
+        verifyNoInteractions(counts, movements);
+    }
+
+    @Test
+    void receiptOfZeroIsRejected() {
+        when(stockLevels.lockByProductIds(anyCollection())).thenReturn(List.of(level(kaca, hk, 0, 0), level(kaca, trb, 0, 0)));
+
+        assertThatThrownBy(() -> service.receive(10, 1, 0, null)).isInstanceOf(BusinessRuleException.class);
+        verifyNoInteractions(movements);
     }
 }

@@ -59,17 +59,21 @@ public class CustomerService {
 
     public void update(long id, CustomerData data) {
         validate(data);
-        get(id).update(data.name().trim(), blankToNull(data.email()), blankToNull(data.phone()),
+        lockForUpdate(id).update(data.name().trim(), blankToNull(data.email()), blankToNull(data.phone()),
                 blankToNull(data.address()));
     }
 
     public void setActive(long id, boolean active) {
-        Customer customer = get(id);
+        Customer customer = lockForUpdate(id);
         if (active) {
             customer.activate();
         } else {
             customer.deactivate();
         }
+    }
+
+    private Customer lockForUpdate(long id) {
+        return customers.lockForUpdate(id).orElseThrow(() -> new NotFoundException("Zákazník", id));
     }
 
     private static void validate(CustomerData data) {
