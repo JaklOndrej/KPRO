@@ -38,7 +38,7 @@ class CatalogServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CatalogService(products, categories, warehouses, stockLevels, movements);
+        service = new CatalogService(products, categories, warehouses, stockLevels, movements, Fixtures.CLOCK);
     }
 
     private static CatalogService.ProductData data(String code, List<Long> categoryIds) {

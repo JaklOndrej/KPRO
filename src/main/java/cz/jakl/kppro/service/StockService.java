@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -19,6 +20,8 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class StockService {
+
+    static final int MOVEMENTS_PAGE_SIZE = 100;
 
     private final StockLevelRepository stockLevels;
     private final StockMovementRepository movements;
@@ -66,8 +69,11 @@ public class StockService {
     }
 
     @Transactional(readOnly = true)
-    public List<StockMovement> movements(Long productId, Long warehouseId, MovementType type, int limit) {
-        return movements.search(productId, warehouseId, type, PageRequest.of(0, limit));
+    public PageResult<StockMovement> movements(Long productId, Long warehouseId, MovementType type,
+                                               LocalDate from, LocalDate to, int page) {
+        Period period = Period.ofDays(from, to, clock.getZone());
+        return PageResult.of(movements.search(productId, warehouseId, type, period.from(), period.to(),
+                PageRequest.of(Math.max(0, page), MOVEMENTS_PAGE_SIZE)));
     }
 
     // ------------------------------------------------------------------ operace
@@ -121,9 +127,12 @@ public class StockService {
      * Inventura (O3): rozdíl napočítaného proti {@code on_hand} se zapíše jako ADJUSTMENT s důvodem.
      * Napočítat méně, než je rezervováno, nelze — nejdřív je třeba upravit objednávky.
      *
-     * @param counted produkt → napočítané množství (jen zadané produkty)
+     * @param counted  produkt → napočítané množství (jen zadané produkty)
+     * @param expected produkt → stav v evidenci, který uživatel při počítání viděl. Když se mezitím změnil
+     *                 (např. expedice), inventura se odmítne — korekce by jinak vrátila už vydané zboží.
+     *                 Chybějící produkt = nekontroluje se.
      */
-    public StockCount count(long warehouseId, Map<Long, Integer> counted, String note) {
+    public StockCount count(long warehouseId, Map<Long, Integer> counted, Map<Long, Integer> expected, String note) {
         if (counted.isEmpty()) {
             throw new BusinessRuleException("Inventura neobsahuje žádný produkt.");
         }
@@ -141,6 +150,11 @@ public class StockService {
             Product product = products.findById(productId)
                     .orElseThrow(() -> new NotFoundException("Produkt", productId));
             StockLevel level = levels.get(new StockLevelId(productId, warehouseId));
+            Integer seen = expected.get(productId);
+            if (seen != null && seen != level.getOnHand()) {
+                throw new BusinessRuleException("Produkt " + product.getCode() + ": stav v evidenci se během inventury "
+                        + "změnil z " + seen + " na " + level.getOnHand() + " ks. Přepočítejte ho a uložte znovu.");
+            }
             if (qty < level.getReserved()) {
                 throw new BusinessRuleException("Produkt " + product.getCode() + ": napočítáno " + qty
                         + " ks, ale " + level.getReserved() + " ks je rezervováno pro objednávky.");

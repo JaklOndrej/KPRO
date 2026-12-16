@@ -31,8 +31,11 @@ public class OrderController {
     }
 
     @GetMapping
-    public String list(@RequestParam(required = false) OrderStatus status, Model model) {
-        model.addAttribute("orders", orders.list(status, null, 500));
+    public String list(@RequestParam(required = false) OrderStatus status,
+                       @RequestParam(required = false) String q,
+                       @RequestParam(defaultValue = "0") int page, Model model) {
+        model.addAttribute("result", orders.search(status, q, page));
+        model.addAttribute("q", q);
         model.addAttribute("statuses", OrderStatus.values());
         model.addAttribute("status", status);
         return "orders/list";

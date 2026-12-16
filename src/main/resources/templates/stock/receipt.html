@@ -19,17 +19,19 @@
             <div class="col-7">
                 <label class="form-label" for="warehouseId">Do skladu</label>
                 <select id="warehouseId" name="warehouseId" class="form-select" required>
-                    <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.name}"></option>
+                    <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.name}"
+                            th:selected="${entered?.get('warehouseId') == w.id.toString()}"></option>
                 </select>
             </div>
             <div class="col-5">
                 <label class="form-label" for="quantity">Množství (ks)</label>
-                <input id="quantity" name="quantity" type="number" min="1" class="form-control" required>
+                <input id="quantity" name="quantity" type="number" min="1" max="1000000" class="form-control"
+                       th:value="${entered?.get('quantity')}" required>
             </div>
         </div>
         <div class="mb-3">
             <label class="form-label" for="note">Poznámka (dodavatel, dodací list…)</label>
-            <input id="note" name="note" class="form-control">
+            <input id="note" name="note" class="form-control" th:value="${entered?.get('note')}">
         </div>
         <button class="btn btn-brand">Zapsat příjem</button>
     </form>

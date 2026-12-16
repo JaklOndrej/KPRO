@@ -58,7 +58,7 @@ class StockIntegrationTest extends IntegrationTestBase {
 
         assertThat(onHand(kaca.getId(), trb.getId())).isEqualTo(1);
         assertThat(reserved(kaca.getId(), trb.getId())).isZero();
-        List<StockMovement> issues = stock.movements(kaca.getId(), null, MovementType.ISSUE, 10);
+        List<StockMovement> issues = stock.movements(kaca.getId(), null, MovementType.ISSUE, null, null, 0).items();
         assertThat(issues).singleElement().satisfies(m -> {
             assertThat(m.getWarehouse().getCode()).isEqualTo("TRB");   // F5
             assertThat(m.getQuantity()).isEqualTo(-4);
@@ -72,11 +72,11 @@ class StockIntegrationTest extends IntegrationTestBase {
         stock.receive(p.getId(), trb.getId(), 20, null);
 
         stock.transfer(trb.getId(), hk.getId(), List.of(new StockService.TransferLine(p.getId(), 5)), "do Hradce");
-        stock.count(trb.getId(), Map.of(p.getId(), 12), "inventura garáže");
+        stock.count(trb.getId(), Map.of(p.getId(), 12), Map.of(), "inventura garáže");
 
         assertThat(onHand(p.getId(), trb.getId())).isEqualTo(12);
         assertThat(onHand(p.getId(), hk.getId())).isEqualTo(5);
-        assertThat(stock.movements(p.getId(), trb.getId(), MovementType.ADJUSTMENT, 10))
+        assertThat(stock.movements(p.getId(), trb.getId(), MovementType.ADJUSTMENT, null, null, 0).items())
                 .singleElement().extracting(StockMovement::getQuantity).isEqualTo(-3);
         assertThat(invariantViolations()).isZero();
     }

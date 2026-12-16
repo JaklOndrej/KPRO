@@ -1,6 +1,7 @@
 package cz.jakl.kppro.service;
 
 import cz.jakl.kppro.domain.*;
+import cz.jakl.kppro.domain.report.OrderSummary;
 import cz.jakl.kppro.persistence.*;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,11 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class OrderService {
+
+    static final int PAGE_SIZE = 50;
+
+    /** Sloupec unit_price je NUMERIC(12, 2). */
+    private static final BigDecimal MAX_PRICE = new BigDecimal("9999999999.99");
 
     private final CustomerOrderRepository orders;
     private final CustomerRepository customers;
@@ -59,8 +65,9 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public List<CustomerOrder> list(OrderStatus status, Long customerId, int limit) {
-        return orders.search(status, customerId, PageRequest.of(0, limit));
+    public PageResult<OrderSummary> search(OrderStatus status, String text, int page) {
+        String pattern = text == null || text.isBlank() ? null : "%" + text.trim().toLowerCase(Locale.ROOT) + "%";
+        return PageResult.of(orders.search(status, null, pattern, PageRequest.of(Math.max(0, page), PAGE_SIZE)));
     }
 
     // ------------------------------------------------------------------ založení a položky
@@ -96,6 +103,9 @@ public class OrderService {
         BigDecimal price = unitPrice != null ? unitPrice : product.getSalePrice();
         if (price.signum() < 0) {
             throw new BusinessRuleException("Cena nesmí být záporná.");
+        }
+        if (price.compareTo(MAX_PRICE) > 0 || price.stripTrailingZeros().scale() > 2) {
+            throw new BusinessRuleException("Cena může mít nejvýše 10 míst před a 2 za desetinnou čárkou.");
         }
         return order.addItem(product, quantity, price);
     }

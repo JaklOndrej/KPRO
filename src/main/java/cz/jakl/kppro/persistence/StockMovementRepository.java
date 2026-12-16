@@ -3,10 +3,11 @@ package cz.jakl.kppro.persistence;
 import cz.jakl.kppro.domain.MovementType;
 import cz.jakl.kppro.domain.StockMovement;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
-import java.util.List;
+import java.time.OffsetDateTime;
 
 public interface StockMovementRepository extends JpaRepository<StockMovement, Long> {
 
@@ -23,9 +24,11 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
             where (:productId is null or p.id = :productId)
               and (:warehouseId is null or w.id = :warehouseId)
               and (:type is null or m.type = :type)
+              and m.createdAt >= :from and m.createdAt < :to
             order by m.createdAt desc, m.id desc
             """)
-    List<StockMovement> search(Long productId, Long warehouseId, MovementType type, Pageable page);
+    Slice<StockMovement> search(Long productId, Long warehouseId, MovementType type,
+                                OffsetDateTime from, OffsetDateTime to, Pageable page);
 
     /** Součet pohybů pro (produkt, sklad) — kontrola invariantu on_hand = SUM(pohyby). */
     @Query("""

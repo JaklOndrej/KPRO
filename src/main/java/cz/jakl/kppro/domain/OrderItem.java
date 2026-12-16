@@ -49,6 +49,9 @@ public class OrderItem {
         if (quantity <= 0) {
             throw new BusinessRuleException("Množství musí být kladné.");
         }
+        if (quantity > StockLevel.MAX_QUANTITY) {
+            throw new BusinessRuleException("Na jedné položce může být nejvýše " + StockLevel.MAX_QUANTITY + " ks.");
+        }
         this.order = order;
         this.product = product;
         this.quantity = quantity;

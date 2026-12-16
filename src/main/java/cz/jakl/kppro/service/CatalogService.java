@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -22,6 +23,9 @@ import java.util.stream.Collectors;
 @Transactional
 public class CatalogService {
 
+    private static final int DETAIL_MOVEMENTS = 50;
+    private static final int MAX_CATEGORY_NAME = 100;
+
     /** Unikátní indexy z migrace V2 (bez ohledu na velikost písmen). */
     static final String UX_PRODUCT_CODE = "ux_product_code_ci";
     static final String UX_CATEGORY_NAME = "ux_category_name_ci";
@@ -31,14 +35,16 @@ public class CatalogService {
     private final WarehouseRepository warehouses;
     private final StockLevelRepository stockLevels;
     private final StockMovementRepository movements;
+    private final Clock clock;
 
     public CatalogService(ProductRepository products, CategoryRepository categories, WarehouseRepository warehouses,
-                          StockLevelRepository stockLevels, StockMovementRepository movements) {
+                          StockLevelRepository stockLevels, StockMovementRepository movements, Clock clock) {
         this.products = products;
         this.categories = categories;
         this.warehouses = warehouses;
         this.stockLevels = stockLevels;
         this.movements = movements;
+        this.clock = clock;
     }
 
     // ------------------------------------------------------------------ produkty — čtení
@@ -53,6 +59,12 @@ public class CatalogService {
                 .toList();
     }
 
+    /** Všechny produkty včetně neaktivních — jejich pohyby musí jít v deníku dohledat (R3). */
+    @Transactional(readOnly = true)
+    public List<Product> allProducts() {
+        return products.findAllByOrderByNameAsc();
+    }
+
     @Transactional(readOnly = true)
     public List<Product> activeProducts() {
         return products.findAllByActiveTrueOrderByNameAsc();
@@ -64,8 +76,10 @@ public class CatalogService {
         Product product = products.findWithCategories(productId)
                 .orElseThrow(() -> new NotFoundException("Produkt", productId));
         List<StockLevel> levels = stockLevels.findByProductId(productId);
-        List<StockMovement> history = movements.search(productId, null, null, PageRequest.of(0, 200));
-        return new ProductDetail(product, levels, history);
+        Period all = Period.all(clock.getZone());
+        PageResult<StockMovement> history = PageResult.of(movements.search(productId, null, null,
+                all.from(), all.to(), PageRequest.of(0, DETAIL_MOVEMENTS)));
+        return new ProductDetail(product, levels, history.items(), history.hasNext());
     }
 
     // ------------------------------------------------------------------ produkty — změny
@@ -132,7 +146,7 @@ public class CatalogService {
     }
 
     public Category createCategory(String name, String description) {
-        String n = requireName(name);
+        String n = requireCategoryName(name);
         requireUniqueCategory(n, null);
         return guardUnique(UX_CATEGORY_NAME, duplicateCategory(n),
                 () -> categories.save(new Category(n, blankToNull(description))));
@@ -140,7 +154,7 @@ public class CatalogService {
 
     public void updateCategory(long id, String name, String description) {
         Category category = lockCategory(id);
-        String n = requireName(name);
+        String n = requireCategoryName(name);
         requireUniqueCategory(n, id);
         category.update(n, blankToNull(description));
         guardUnique(UX_CATEGORY_NAME, duplicateCategory(n), () -> {
@@ -228,6 +242,14 @@ public class CatalogService {
         return new LinkedHashSet<>(found);
     }
 
+    private static String requireCategoryName(String name) {
+        String n = requireName(name);
+        if (n.length() > MAX_CATEGORY_NAME) {
+            throw new BusinessRuleException("Název kategorie může mít nejvýše " + MAX_CATEGORY_NAME + " znaků.");
+        }
+        return n;
+    }
+
     private static String requireName(String name) {
         if (name == null || name.isBlank()) {
             throw new BusinessRuleException("Název je povinný.");
@@ -249,7 +271,9 @@ public class CatalogService {
     public record ProductRow(Product product, ProductStockSummary stock) {
     }
 
-    public record ProductDetail(Product product, List<StockLevel> levels, List<StockMovement> movements) {
+    /** {@code moreMovements} = detail ukazuje jen poslední pohyby, starší jsou v deníku. */
+    public record ProductDetail(Product product, List<StockLevel> levels, List<StockMovement> movements,
+                                boolean moreMovements) {
 
         public int totalOnHand() {
             return levels.stream().mapToInt(StockLevel::getOnHand).sum();

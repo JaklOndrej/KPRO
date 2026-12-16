@@ -82,7 +82,7 @@ class StockServiceTest {
         StockLevel trbLevel = level(kaca, trb, 20, 0);
         when(stockLevels.lockByProductIds(anyCollection())).thenReturn(List.of(level(kaca, hk, 0, 0), trbLevel));
 
-        StockCount count = service.count(2, Map.of(10L, 17), "roční inventura garáže");
+        StockCount count = service.count(2, Map.of(10L, 17), Map.of(10L, 20), "roční inventura garáže");
 
         assertThat(trbLevel.getOnHand()).isEqualTo(17);
         assertThat(count.getLines()).singleElement().satisfies(l -> {
@@ -101,7 +101,7 @@ class StockServiceTest {
         StockLevel trbLevel = level(kaca, trb, 20, 5);
         when(stockLevels.lockByProductIds(anyCollection())).thenReturn(List.of(level(kaca, hk, 0, 0), trbLevel));
 
-        assertThatThrownBy(() -> service.count(2, Map.of(10L, 4), "inventura"))
+        assertThatThrownBy(() -> service.count(2, Map.of(10L, 4), Map.of(), "inventura"))
                 .isInstanceOf(BusinessRuleException.class);
         verifyNoInteractions(movements);
     }
@@ -137,7 +137,7 @@ class StockServiceTest {
 
     @Test
     void stockCountRejectsNegativeQuantity() {
-        assertThatThrownBy(() -> service.count(1, Map.of(10L, -1), "inventura"))
+        assertThatThrownBy(() -> service.count(1, Map.of(10L, -1), Map.of(), "inventura"))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("záporné");
         verifyNoInteractions(counts, movements);
@@ -145,7 +145,7 @@ class StockServiceTest {
 
     @Test
     void stockCountRequiresNote() {
-        assertThatThrownBy(() -> service.count(1, Map.of(10L, 3), " "))
+        assertThatThrownBy(() -> service.count(1, Map.of(10L, 3), Map.of(), " "))
                 .isInstanceOf(BusinessRuleException.class);
         verifyNoInteractions(counts, movements);
     }
@@ -155,6 +155,31 @@ class StockServiceTest {
         when(stockLevels.lockByProductIds(anyCollection())).thenReturn(List.of(level(kaca, hk, 0, 0), level(kaca, trb, 0, 0)));
 
         assertThatThrownBy(() -> service.receive(10, 1, 0, null)).isInstanceOf(BusinessRuleException.class);
+        verifyNoInteractions(movements);
+    }
+
+    /** Mezi zobrazením formuláře a uložením se 3 ks expedovaly — korekce by je „vrátila“ na sklad. */
+    @Test
+    void stockCountIsRejectedWhenStockChangedMeanwhile() {
+        StockLevel hkLevel = level(kaca, hk, 17, 0);
+        when(stockLevels.lockByProductIds(anyCollection())).thenReturn(List.of(hkLevel, level(kaca, trb, 0, 0)));
+
+        assertThatThrownBy(() -> service.count(1, Map.of(10L, 20), Map.of(10L, 20), "inventura"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("z 20 na 17");
+        assertThat(hkLevel.getOnHand()).isEqualTo(17);
+        verifyNoInteractions(movements);
+    }
+
+    @Test
+    void receiptOverLimitIsRejectedInsteadOfOverflow() {
+        StockLevel hkLevel = level(kaca, hk, 5, 0);
+        when(stockLevels.lockByProductIds(anyCollection())).thenReturn(List.of(hkLevel, level(kaca, trb, 0, 0)));
+
+        assertThatThrownBy(() -> service.receive(10, 1, Integer.MAX_VALUE, null))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("nesmí přesáhnout");
+        assertThat(hkLevel.getOnHand()).isEqualTo(5);
         verifyNoInteractions(movements);
     }
 }

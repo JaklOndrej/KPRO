@@ -3,9 +3,11 @@ package cz.jakl.kppro.domain;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.text.Collator;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /** Produkt = skladová položka; varianta (barva) je samostatný produkt (O4). Nemaže se (O12). */
@@ -82,6 +84,7 @@ public class Product {
     public Set<Category> getCategories() { return categories; }
 
     public List<Category> getSortedCategories() {
-        return categories.stream().sorted(Comparator.comparing(Category::getName)).toList();
+        Collator czech = Collator.getInstance(Locale.forLanguageTag("cs-CZ"));
+        return categories.stream().sorted(Comparator.comparing(Category::getName, czech)).toList();
     }
 }

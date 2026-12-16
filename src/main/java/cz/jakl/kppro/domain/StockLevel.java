@@ -10,6 +10,9 @@ import jakarta.persistence.*;
 @Table(name = "stock_level")
 public class StockLevel {
 
+    /** Horní mez množství (stav i jedna operace) — zachytí překlep dřív, než přeteče číslo v DB. */
+    public static final int MAX_QUANTITY = 1_000_000;
+
     @EmbeddedId
     private StockLevelId id;
 
@@ -45,6 +48,9 @@ public class StockLevel {
 
     public void increase(int quantity) {
         requirePositive(quantity);
+        if (quantity > MAX_QUANTITY - onHand) {
+            throw new BusinessRuleException("Stav skladu nesmí přesáhnout " + MAX_QUANTITY + " ks.");
+        }
         onHand += quantity;
     }
 

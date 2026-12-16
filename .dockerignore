@@ -1,0 +1,4 @@
+# do build kontextu patří jen to, co Dockerfile kopíruje — hlavně ne .env s hesly
+*
+!pom.xml
+!src

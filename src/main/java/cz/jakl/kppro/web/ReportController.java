@@ -26,6 +26,9 @@ public class ReportController {
         YearMonth ym;
         try {
             ym = month == null || month.isBlank() ? reports.currentMonth() : YearMonth.parse(month);
+            if (ym.getYear() < 2000 || ym.getYear() > 2100) {
+                throw new DateTimeParseException("Rok mimo rozsah", month, 0);
+            }
         } catch (DateTimeParseException e) {
             ym = reports.currentMonth();
             model.addAttribute("error", "Neplatný měsíc, zobrazuji aktuální.");

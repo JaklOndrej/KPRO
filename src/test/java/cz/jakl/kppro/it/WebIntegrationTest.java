@@ -13,10 +13,11 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -70,7 +71,7 @@ class WebIntegrationTest extends IntegrationTestBase {
                 .andExpect(redirectedUrlPattern("/products/*"));
         mvc.perform(get("/products").with(user("admin")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("TEST-1")));
+                .andExpect(content().string(containsString("TEST-1")));
     }
 
     @Test
@@ -106,7 +107,7 @@ class WebIntegrationTest extends IntegrationTestBase {
         assertThat(onHand(p.getId(), hk.getId())).isEqualTo(3);
         mvc.perform(get("/orders/{id}", orderId).with(user("admin")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("WEB-1")));
+                .andExpect(content().string(containsString("WEB-1")));
     }
 
     @Test
@@ -144,6 +145,95 @@ class WebIntegrationTest extends IntegrationTestBase {
                         .param("code", "web-1").param("name", "Kopie")
                         .param("purchasePrice", "10").param("salePrice", "20").param("minStock", "1"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("už existuje")));
+                .andExpect(content().string(containsString("už existuje")));
+    }
+
+    /** Nesmyslný vstup nesmí skončit chybou 500. */
+    @Test
+    @WithMockUser
+    void badInputIsReportedInsteadOfServerError() throws Exception {
+        Product p = stockedProduct(5);
+        String product = String.valueOf(p.getId());
+        String warehouse = String.valueOf(hk.getId());
+
+        mvc.perform(post("/categories").with(csrf()).param("name", "x".repeat(101)))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/stock/receipt").with(csrf()).param("productId", product)
+                        .param("warehouseId", warehouse).param("quantity", "2147483647"))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/stock/receipt").with(csrf()).param("productId", product)
+                        .param("warehouseId", warehouse).param("quantity", ""))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("Některý údaj chybí")));
+        mvc.perform(get("/orders").param("status", "FOO")).andExpect(status().isBadRequest());
+        mvc.perform(get("/reports/turnover").param("month", "+999999999-12")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Neplatný měsíc")));
+        mvc.perform(get("/stock/movements").param("from", "+999999999-12-31").param("to", "")).andExpect(status().isOk());
+        mvc.perform(get("/stock/movements").param("page", "-5")).andExpect(status().isOk());
+        assertThat(onHand(p.getId(), hk.getId())).isEqualTo(5);
+    }
+
+    /** Chyba u jednoho produktu nesmí smazat celou vyplněnou inventuru. */
+    @Test
+    @WithMockUser
+    void failedStockCountKeepsEnteredValues() throws Exception {
+        Product p = stockedProduct(5);
+        String counted = "counted_" + p.getId();
+
+        var result = mvc.perform(post("/stock/count").with(csrf()).param("warehouseId", String.valueOf(hk.getId()))
+                        .param(counted, "4321").param("expected_" + p.getId(), "9").param("note", "prosincová inventura"))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error", "entered"))
+                .andReturn();
+        mvc.perform(get("/stock/count").param("warehouseId", String.valueOf(hk.getId()))
+                        .flashAttrs(result.getFlashMap()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("value=\"4321\"")))
+                .andExpect(content().string(containsString("prosincová inventura")));
+        assertThat(onHand(p.getId(), hk.getId())).isEqualTo(5);
+    }
+
+    @Test
+    void ordersAreSearchableAndPagedWithTotals() {
+        Product p = stockedProduct(5);
+        long jana = customers.create(new CustomerService.CustomerData("Jana Žďárská", null, null, null)).getId();
+        long petr = customers.create(new CustomerService.CustomerData("Petr", null, null, null)).getId();
+        long first = orders.create(jana, "ESHOP-77").getId();
+        orders.addItem(first, p.getId(), 2, new BigDecimal("100.50"));
+        for (int i = 0; i < 50; i++) {
+            orders.create(petr, null);
+        }
+
+        assertThat(orders.search(null, "žďár", 0).items()).singleElement().satisfies(o -> {
+            assertThat(o.id()).isEqualTo(first);
+            assertThat(o.total()).isEqualByComparingTo("201.00");
+        });
+        assertThat(orders.search(null, "eshop-77", 0).items()).hasSize(1);
+        assertThat(orders.search(OrderStatus.PAID, null, 0).items()).isEmpty();
+        assertThat(orders.search(null, null, 0).items()).hasSize(50);
+        assertThat(orders.search(null, null, 0).hasNext()).isTrue();
+        assertThat(orders.search(null, null, 1).items()).singleElement().satisfies(o -> assertThat(o.id()).isEqualTo(first));
+    }
+
+    /** Migrace V3: Š patří za S, ne až za Z; á před o. */
+    @Test
+    void namesAreSortedByCzechAlphabet() {
+        for (String name : List.of("Xylofon", "Šachy", "Kuchyňka", "Káča", "Saně", "Čáp", "Chodítko", "Houpačka")) {
+            customers.create(new CustomerService.CustomerData(name, null, null, null));
+        }
+
+        assertThat(customers.activeCustomers()).extracting(c -> c.getName())
+                .containsExactly("Čáp", "Houpačka", "Chodítko", "Káča", "Kuchyňka", "Saně", "Šachy", "Xylofon");
+    }
+
+    @Test
+    @WithMockUser
+    void movementsOfInactiveProductStayTraceable() throws Exception {
+        Product p = stockedProduct(5);
+        catalog.setProductActive(p.getId(), false);
+
+        mvc.perform(get("/stock/movements").param("productId", String.valueOf(p.getId())))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("(neaktivní)")));
+        assertThat(stock.movements(p.getId(), null, null, LocalDate.of(2100, 1, 1), null, 0).items()).isEmpty();
     }
 }

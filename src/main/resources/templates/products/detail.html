@@ -68,6 +68,7 @@
     <h2 class="section-title">Historie pohybů</h2>
     <p class="note">Každá změna stavu je zapsaná jako pohyb — součet pohybů = stav skladem.</p>
     <div th:replace="~{fragments/movements :: table(${detail.movements()}, false)}"></div>
+    <p th:if="${detail.moreMovements()}"><a th:href="@{/stock/movements(productId=${p.id})}">Starší pohyby v deníku</a></p>
 </main>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 </body>

@@ -35,6 +35,14 @@
         </div>
     </div>
 
+    <!--/* objednávky, které čekají na další krok (README 5.1) */-->
+    <nav class="todo" aria-label="Objednávky k vyřízení">
+        <span class="label">Objednávky k vyřízení</span>
+        <a th:href="@{/orders(status='NEW')}"><strong th:text="${dashboard.count('NEW')}"></strong> k potvrzení</a>
+        <a th:href="@{/orders(status='CONFIRMED')}"><strong th:text="${dashboard.count('CONFIRMED')}"></strong> čeká na platbu</a>
+        <a th:href="@{/orders(status='PAID')}"><strong th:text="${dashboard.count('PAID')}"></strong> k expedici</a>
+    </nav>
+
     <h2 class="section-title" id="doobjednat">Co doobjednat</h2>
     <div th:if="${#lists.isEmpty(below)}" class="all-good">
         <i class="bi bi-check-circle-fill" style="color: var(--lac-green); font-size: 1.25rem"></i>
@@ -79,15 +87,16 @@
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle">
-            <thead><tr><th>Číslo</th><th>Zákazník</th><th>Založena</th><th>Stav</th></tr></thead>
+            <thead><tr><th>Číslo</th><th>Zákazník</th><th class="d-none d-md-table-cell">Založena</th><th class="num d-none d-sm-table-cell">Celkem</th><th>Stav</th></tr></thead>
             <tbody>
             <tr th:each="o : ${dashboard.recentOrders()}">
                 <td><a class="code" th:href="@{/orders/{id}(id=${o.id})}" th:text="${o.number}"></a></td>
-                <td th:text="${o.customer.name}"></td>
-                <td class="text-nowrap" th:text="${@ui.dateTime(o.createdAt)}"></td>
+                <td th:text="${o.customerName}"></td>
+                <td class="text-nowrap d-none d-md-table-cell" th:text="${@ui.dateTime(o.createdAt)}"></td>
+                <td class="num d-none d-sm-table-cell" th:text="${@ui.money(o.total)}"></td>
                 <td><span class="tag" th:classappend="${@ui.statusBadge(o.status)}" th:text="${o.status.label()}"></span></td>
             </tr>
-            <tr th:if="${#lists.isEmpty(dashboard.recentOrders())}"><td colspan="4" class="empty">Zatím žádné objednávky.</td></tr>
+            <tr th:if="${#lists.isEmpty(dashboard.recentOrders())}"><td colspan="5" class="empty">Zatím žádné objednávky.</td></tr>
             </tbody>
         </table>
     </div>

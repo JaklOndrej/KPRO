@@ -10,5 +10,8 @@ RUN mvn -q -B package -DskipTests
 FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=build /src/target/kppro.jar app.jar
+# aplikace nepotřebuje práva roota
+RUN useradd --system --no-create-home kppro
+USER kppro
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

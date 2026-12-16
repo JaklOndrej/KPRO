@@ -73,8 +73,8 @@ class DemoDataIntegrationTest {
 
     @Test
     void demoCoversEveryOrderStatus() {
-        Map<OrderStatus, Long> byStatus = orders.list(null, null, 100).stream()
-                .collect(Collectors.groupingBy(o -> o.getStatus(), Collectors.counting()));
+        Map<OrderStatus, Long> byStatus = orders.search(null, null, 0).items().stream()
+                .collect(Collectors.groupingBy(o -> o.status(), Collectors.counting()));
         assertThat(byStatus.keySet()).containsExactlyInAnyOrder(OrderStatus.values());
     }
 

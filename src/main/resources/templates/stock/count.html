@@ -29,8 +29,11 @@
                     <td th:text="${l.product.name}"></td>
                     <td class="num" th:text="${l.onHand}"></td>
                     <td class="num" th:text="${l.reserved}"></td>
-                    <td><input type="number" min="0" class="form-control form-control-sm"
-                               th:name="'counted_' + ${l.id.productId}" th:placeholder="${l.onHand}"></td>
+                    <td><input type="hidden" th:name="'expected_' + ${l.id.productId}" th:value="${l.onHand}">
+                        <input type="number" min="0" max="1000000" class="form-control form-control-sm"
+                               th:name="'counted_' + ${l.id.productId}" th:placeholder="${l.onHand}"
+                               th:aria-label="'Napočítáno ' + ${l.product.name}"
+                               th:value="${entered?.get('counted_' + l.id.productId)}"></td>
                 </tr>
                 </tbody>
             </table>
@@ -38,7 +41,7 @@
         <div class="row g-2 align-items-end">
             <div class="col-md-8">
                 <label class="form-label" for="note">Důvod / poznámka (povinné)</label>
-                <input id="note" name="note" class="form-control" required placeholder="např. Inventura garáže 12/2026">
+                <input id="note" name="note" class="form-control" th:value="${entered?.get('note')}" required placeholder="např. Inventura garáže 12/2026">
             </div>
             <div class="col-md-4"><button class="btn btn-brand w-100">Uložit inventuru</button></div>
         </div>

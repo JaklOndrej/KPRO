@@ -33,14 +33,15 @@
     <h2 class="section-title">Objednávky</h2>
     <div class="table-responsive">
         <table class="table table-sm table-hover align-middle">
-            <thead><tr><th>Číslo</th><th>Založena</th><th>Stav</th></tr></thead>
+            <thead><tr><th>Číslo</th><th>Založena</th><th class="num">Celkem</th><th>Stav</th></tr></thead>
             <tbody>
             <tr th:each="o : ${orders}">
                 <td><a class="code" th:href="@{/orders/{id}(id=${o.id})}" th:text="${o.number}"></a></td>
-                <td th:text="${@ui.dateTime(o.createdAt)}"></td>
+                <td class="text-nowrap" th:text="${@ui.dateTime(o.createdAt)}"></td>
+                <td class="num" th:text="${@ui.money(o.total)}"></td>
                 <td><span class="tag" th:classappend="${@ui.statusBadge(o.status)}" th:text="${o.status.label()}"></span></td>
             </tr>
-            <tr th:if="${#lists.isEmpty(orders)}"><td colspan="3" class="empty">Zatím žádné objednávky.</td></tr>
+            <tr th:if="${#lists.isEmpty(orders)}"><td colspan="4" class="empty">Zatím žádné objednávky.</td></tr>
             </tbody>
         </table>
     </div>

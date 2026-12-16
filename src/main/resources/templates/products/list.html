@@ -34,8 +34,8 @@
         <table class="table table-sm table-hover align-middle">
             <thead>
             <tr>
-                <th>Kód</th><th>Název</th><th>Kategorie</th>
-                <th class="num">Prodejní cena</th><th class="num">Dostupné</th><th class="num">Min.</th><th></th>
+                <th>Kód</th><th>Název</th><th class="d-none d-md-table-cell">Kategorie</th>
+                <th class="num d-none d-sm-table-cell">Prodejní cena</th><th class="num">Dostupné</th><th class="num d-none d-md-table-cell">Min.</th><th class="d-none d-sm-table-cell"></th>
             </tr>
             </thead>
             <tbody>
@@ -43,13 +43,13 @@
                 th:class="${s != null} ? ${@ui.alertRow(s.alert())} : 'text-muted'">
                 <td><a class="code" th:href="@{/products/{id}(id=${p.id})}" th:text="${p.code}"></a></td>
                 <td th:text="${p.name}"></td>
-                <td>
+                <td class="d-none d-md-table-cell">
                     <span th:each="c : ${p.sortedCategories}" class="chip" th:text="${c.name}"></span>
                 </td>
-                <td class="num" th:text="${@ui.money(p.salePrice)}"></td>
+                <td class="num d-none d-sm-table-cell" th:text="${@ui.money(p.salePrice)}"></td>
                 <td class="num fw-semibold" th:text="${s != null} ? ${s.available()} : '–'"></td>
-                <td class="num" th:text="${p.minStock}"></td>
-                <td>
+                <td class="num d-none d-md-table-cell" th:text="${p.minStock}"></td>
+                <td class="d-none d-sm-table-cell">
                     <span th:if="${!p.active}" class="tag tag-muted">neaktivní</span>
                     <span th:if="${s != null and s.alert().name() != 'OK'}" class="tag"
                           th:classappend="${@ui.alertBadge(s.alert())}" th:text="${@ui.alertLabel(s.alert())}"></span>

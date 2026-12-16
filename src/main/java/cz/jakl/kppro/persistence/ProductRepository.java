@@ -15,6 +15,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findAllByActiveTrueOrderByNameAsc();
 
+    List<Product> findAllByOrderByNameAsc();
+
     /** Seznam s filtrem podle kategorie a textu (kód / název); null = bez omezení. */
     @Query("""
             select distinct p from Product p

@@ -83,7 +83,7 @@ class DatabaseIntegrityIntegrationTest extends IntegrationTestBase {
 
         assertThat(succeeded).isEqualTo(1);
         assertThat(onHand(p.getId(), hk.getId())).isEqualTo(3);
-        assertThat(stock.movements(p.getId(), null, MovementType.ISSUE, 10)).hasSize(1);
+        assertThat(stock.movements(p.getId(), null, MovementType.ISSUE, null, null, 0).items()).hasSize(1);
         assertThat(invariantViolations()).isZero();
     }
 

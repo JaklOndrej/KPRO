@@ -1,7 +1,8 @@
 package cz.jakl.kppro.service;
 
-import cz.jakl.kppro.domain.CustomerOrder;
+import cz.jakl.kppro.domain.OrderStatus;
 import cz.jakl.kppro.domain.report.CategoryTurnover;
+import cz.jakl.kppro.domain.report.OrderSummary;
 import cz.jakl.kppro.domain.report.ProductStockSummary;
 import cz.jakl.kppro.persistence.CustomerOrderRepository;
 import cz.jakl.kppro.persistence.ReportRepository;
@@ -14,7 +15,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @Transactional(readOnly = true)
@@ -33,9 +36,12 @@ public class ReportService {
         this.clock = clock;
     }
 
-    /** Úvodní stránka: co doobjednat (F7) a poslední objednávky. */
+    /** Úvodní stránka: co doobjednat (F7), objednávky k vyřízení a poslední objednávky. */
     public Dashboard dashboard() {
-        return new Dashboard(stockLevels.findBelowMinimum(), orders.search(null, null, PageRequest.of(0, 10)));
+        Map<OrderStatus, Long> counts = new EnumMap<>(OrderStatus.class);
+        orders.countByStatus().forEach(c -> counts.put(c.status(), c.count()));
+        return new Dashboard(stockLevels.findBelowMinimum(), counts,
+                orders.search(null, null, null, PageRequest.of(0, 10)).getContent());
     }
 
     /** Obrat po kategoriích za měsíc (F8, O7, O8). */
@@ -51,7 +57,13 @@ public class ReportService {
         return YearMonth.now(clock);
     }
 
-    public record Dashboard(List<ProductStockSummary> belowMinimum, List<CustomerOrder> recentOrders) {
+    public record Dashboard(List<ProductStockSummary> belowMinimum, Map<OrderStatus, Long> orderCounts,
+                            List<OrderSummary> recentOrders) {
+
+        /** Počet objednávek ve stavu; 0, když žádná není. */
+        public long count(OrderStatus status) {
+            return orderCounts.getOrDefault(status, 0L);
+        }
     }
 
     /**

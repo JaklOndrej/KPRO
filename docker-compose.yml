@@ -6,7 +6,8 @@ services:
       POSTGRES_USER: ${DB_USER:?DB_USER chybí}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD chybí}
     ports:
-      - "5432:5432"
+      # jen z tohoto počítače (pro IDE); aplikace se připojuje interní sítí Compose
+      - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:

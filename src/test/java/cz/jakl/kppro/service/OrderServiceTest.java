@@ -243,4 +243,18 @@ class OrderServiceTest {
         assertThat(captor.getValue().getType()).isEqualTo(MovementType.RETURN);
         assertThat(captor.getValue().getQuantity()).isEqualTo(1);
     }
+
+    @Test
+    void itemWithUnstorablePriceOrQuantityIsRejected() {
+        CustomerOrder order = newOrderWith(1);
+        when(products.lockForShare(10L)).thenReturn(Optional.of(kaca));
+
+        for (String price : new String[]{"10.005", "99999999999999"}) {
+            assertThatThrownBy(() -> service.addItem(1, 10, 1, new BigDecimal(price)))
+                    .isInstanceOf(BusinessRuleException.class).hasMessageContaining("Cena");
+        }
+        assertThatThrownBy(() -> service.addItem(1, 10, Integer.MAX_VALUE, null))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThat(order.getItems()).hasSize(1);
+    }
 }

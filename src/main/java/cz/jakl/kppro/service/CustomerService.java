@@ -2,8 +2,8 @@ package cz.jakl.kppro.service;
 
 import cz.jakl.kppro.domain.BusinessRuleException;
 import cz.jakl.kppro.domain.Customer;
-import cz.jakl.kppro.domain.CustomerOrder;
 import cz.jakl.kppro.domain.NotFoundException;
+import cz.jakl.kppro.domain.report.OrderSummary;
 import cz.jakl.kppro.persistence.CustomerOrderRepository;
 import cz.jakl.kppro.persistence.CustomerRepository;
 import org.springframework.data.domain.PageRequest;
@@ -47,8 +47,8 @@ public class CustomerService {
     }
 
     @Transactional(readOnly = true)
-    public List<CustomerOrder> ordersOf(long customerId) {
-        return orders.search(null, customerId, PageRequest.of(0, 500));
+    public List<OrderSummary> ordersOf(long customerId) {
+        return orders.search(null, customerId, null, PageRequest.of(0, 500)).getContent();
     }
 
     public Customer create(CustomerData data) {

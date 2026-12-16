@@ -688,6 +688,31 @@ main h1 {
 .quick .row-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .quick .label { color: var(--ink-soft); font-size: .85rem; }
 
+/* objednávky k vyřízení */
+.todo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .35rem 1.5rem;
+    padding: .75rem 1.1rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.todo .label { color: var(--ink-soft); font-size: .9rem; }
+.todo strong { font-variant-numeric: tabular-nums; }
+
+/* stránkování výpisů */
+.pager {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-bottom: 1rem;
+    color: var(--ink-soft);
+    font-size: .85rem;
+}
+
 /* měřák „kolik z minima mám“ */
 .meter {
     position: relative;
