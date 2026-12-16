@@ -182,4 +182,18 @@ class StockServiceTest {
         assertThat(hkLevel.getOnHand()).isEqualTo(5);
         verifyNoInteractions(movements);
     }
+
+    /** Uživatel musí vidět všechny změněné produkty naráz, ne jen první. */
+    @Test
+    void stockCountReportsEveryProductChangedMeanwhile() {
+        Product vlacek = product(20, "VLACEK", "399.00");
+        when(stockLevels.lockByProductIds(anyCollection()))
+                .thenReturn(List.of(level(kaca, hk, 17, 0), level(vlacek, hk, 4, 0)));
+
+        assertThatThrownBy(() -> service.count(1, Map.of(10L, 20, 20L, 5), Map.of(10L, 20, 20L, 5), "inventura"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("KAC-CER (z 20 na 17 ks)")
+                .hasMessageContaining("VLACEK (z 5 na 4 ks)");
+        verifyNoInteractions(movements);
+    }
 }

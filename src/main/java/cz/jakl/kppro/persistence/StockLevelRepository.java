@@ -25,6 +25,10 @@ public interface StockLevelRepository extends JpaRepository<StockLevel, StockLev
             """)
     List<StockLevel> lockByProductIds(Collection<Long> productIds);
 
+    /** Stavy daných produktů bez zámku — jen pro zobrazení, ne pro rozhodování. */
+    @Query("select s from StockLevel s where s.id.productId in :productIds")
+    List<StockLevel> findByProductIds(Collection<Long> productIds);
+
     @Query("""
             select s from StockLevel s join fetch s.warehouse w
             where s.id.productId = :productId

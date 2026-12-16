@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="cs" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${'Vychystání ' + list.order().number})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav('orders')}"></nav>
+<main class="container" style="max-width: 900px" th:with="order=${list.order()}">
+    <div class="page-head">
+        <div>
+            <h1 class="mb-1">Vychystávací list</h1>
+            <div class="sub">
+                <a class="code" th:href="@{/orders/{id}(id=${order.id})}" th:text="${order.number}"></a>,
+                <span th:text="${order.status.label()}"></span>
+            </div>
+        </div>
+        <button type="button" class="btn btn-brand no-print" onclick="window.print()"><i class="bi bi-printer me-1"></i>Vytisknout</button>
+    </div>
+
+    <p class="mb-4">
+        <strong th:text="${order.customer.name}"></strong>
+        <span th:if="${order.customer.address}"><br><span th:text="${order.customer.address}"></span></span>
+        <span th:if="${order.customer.phone}"><br><span th:text="${order.customer.phone}"></span></span>
+        <span th:if="${order.note}"><br><em th:text="${order.note}"></em></span>
+    </p>
+
+    <section th:each="g : ${list.groups()}" class="picking-group">
+        <h2 class="section-title" th:text="${g.warehouse().name}"></h2>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr><th style="width: 7rem">Kód</th><th>Produkt</th><th class="num" style="width: 6rem">Vzít</th><th class="num" style="width: 6rem">Hotovo</th></tr></thead>
+                <tbody>
+                <tr th:each="a : ${g.lines()}">
+                    <td class="code text-nowrap" th:text="${a.orderItem.product.code}"></td>
+                    <td th:text="${a.orderItem.product.name}"></td>
+                    <td class="num fw-semibold" th:text="${a.quantity} + ' ks'"></td>
+                    <td class="num"><span class="tick" aria-hidden="true"></span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

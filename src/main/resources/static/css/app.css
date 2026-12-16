@@ -878,3 +878,20 @@ main h1:has(.tag) { display: flex; flex-wrap: wrap; align-items: center; gap: .5
 @media (max-width: 899.98px) {
     .login-main { align-items: flex-start; }
 }
+
+/* vychystávací list */
+.tick {
+    display: inline-block;
+    width: 1.15rem;
+    height: 1.15rem;
+    border: 1.5px solid var(--ink-soft);
+    border-radius: 3px;
+    vertical-align: middle;
+}
+
+@media print {
+    .app-nav, .no-print { display: none !important; }
+    body { background: #fff; padding: 0 !important; margin: 0; }
+    main.container { max-width: none !important; margin: 0; padding: 0; }
+    .picking-group { break-inside: avoid; }
+}

@@ -14,7 +14,7 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
     @Query("""
             select c from Customer c
-            where (:text is null or lower(c.name) like :text or lower(c.email) like :text)
+            where (:text is null or lower(c.name) like :text escape '\\' or lower(c.email) like :text escape '\\')
               and (:includeInactive = true or c.active = true)
             order by c.name
             """)

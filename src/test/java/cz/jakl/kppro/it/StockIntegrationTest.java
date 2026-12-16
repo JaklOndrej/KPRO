@@ -132,6 +132,16 @@ class StockIntegrationTest extends IntegrationTestBase {
                         org.assertj.core.groups.Tuple.tuple("Dárky", 200));
         assertThat(report.total()).isEqualByComparingTo("250.00");      // každá položka jednou (O7)
         assertThat(report.categorySum()).isEqualByComparingTo("450.00");
+        assertThat(report.returns().quantity()).isZero();
+
+        // vratka obrat nemění, ukáže se zvlášť v ceně, za kterou se prodalo (I14)
+        long itemId = orders.getDetail(orderId).order().getItems().getFirst().getId();
+        orders.returnItem(orderId, itemId, 1, hk.getId(), "reklamace");
+        report = reports.turnover(YearMonth.now(ZoneId.of("Europe/Prague")));
+        assertThat(report.total()).isEqualByComparingTo("250.00");
+        assertThat(report.returns().quantity()).isEqualTo(1);
+        assertThat(report.returns().value()).isEqualByComparingTo("100.00");
+        assertThat(report.totalAfterReturns()).isEqualByComparingTo("150.00");
     }
 
     /** Dvě souběžná potvrzení o poslední kus: zámek řádku stavu (T5) pustí jen jedno. */

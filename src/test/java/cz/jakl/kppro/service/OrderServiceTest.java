@@ -257,4 +257,83 @@ class OrderServiceTest {
                 .isInstanceOf(BusinessRuleException.class);
         assertThat(order.getItems()).hasSize(1);
     }
+
+    /** Odmítnutí je konečné, proto má být nedostatek vidět ještě před potvrzením (součet přes řádky i sklady). */
+    @Test
+    void detailOfNewOrderWarnsAboutMissingStock() {
+        CustomerOrder order = order(1, customer);
+        item(order, 11, kaca, 8);
+        item(order, 12, kaca, 6);
+        when(orders.findWithItems(1L)).thenReturn(Optional.of(order));
+        when(stockLevels.findByProductIds(anyCollection()))
+                .thenReturn(List.of(level(kaca, hk, 5, 2), level(kaca, trb, 10, 0)));
+
+        assertThat(service.getDetail(1).currentShortages()).singleElement().satisfies(s -> {
+            assertThat(s.requested()).isEqualTo(14);
+            assertThat(s.available()).isEqualTo(13);
+        });
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.NEW);
+
+        setStatus(order, OrderStatus.CONFIRMED);              // rezervované zboží už nechybí
+        assertThat(service.getDetail(1).currentShortages()).isEmpty();
+    }
+
+    @Test
+    void rejectedOrderCanBeRecreatedWithOriginalPrices() {
+        CustomerOrder rejected = order(1, customer);
+        item(rejected, 11, kaca, 3);
+        setStatus(rejected, OrderStatus.REJECTED);
+        kaca.update(kaca.getCode(), kaca.getName(), null, kaca.getPurchasePrice(), new BigDecimal("199.00"), 0);
+        when(orders.findWithItems(1L)).thenReturn(Optional.of(rejected));
+        when(orders.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(customers.lockForShare(100L)).thenReturn(Optional.of(customer));
+        when(products.lockForShare(10L)).thenReturn(Optional.of(kaca));
+
+        CustomerOrder copy = service.recreateRejected(1);
+
+        assertThat(copy).isNotSameAs(rejected);
+        assertThat(copy.getStatus()).isEqualTo(OrderStatus.NEW);
+        assertThat(copy.getItems()).singleElement().satisfies(i -> {
+            assertThat(i.getQuantity()).isEqualTo(3);
+            assertThat(i.getUnitPrice()).isEqualByComparingTo("129.00");
+        });
+        assertThat(rejected.getStatus()).isEqualTo(OrderStatus.REJECTED);
+    }
+
+    @Test
+    void onlyRejectedOrderCanBeRecreated() {
+        CustomerOrder order = order(1, customer);
+        when(orders.findWithItems(1L)).thenReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> service.recreateRejected(1)).isInstanceOf(InvalidOrderStateException.class);
+        verify(orders, never()).save(any());
+    }
+
+    @Test
+    void pickingListGroupsActiveItemsByWarehousePriority() {
+        CustomerOrder order = order(1, customer);
+        OrderItem split = item(order, 11, kaca, 5);
+        OrderItem cancelled = item(order, 12, kaca, 1);
+        var fromTrb = split.allocate(trb, 2);
+        var fromHk = split.allocate(hk, 3);
+        var dropped = cancelled.allocate(hk, 1);
+        cancelled.cancel();
+        setStatus(order, OrderStatus.PAID);
+        when(orders.findWithItems(1L)).thenReturn(Optional.of(order));
+        when(allocations.findByOrderId(1L)).thenReturn(List.of(fromTrb, fromHk, dropped));
+        when(warehouses.findAllByOrderByPriorityAscIdAsc()).thenReturn(List.of(hk, trb));
+
+        var groups = service.pickingList(1).groups();
+
+        assertThat(groups).extracting(OrderService.PickingGroup::warehouse).containsExactly(hk, trb);
+        assertThat(groups.getFirst().lines()).containsExactly(fromHk);
+        assertThat(groups.getLast().lines()).containsExactly(fromTrb);
+    }
+
+    @Test
+    void pickingListNeedsReservedStock() {
+        when(orders.findWithItems(1L)).thenReturn(Optional.of(order(1, customer)));
+
+        assertThatThrownBy(() -> service.pickingList(1)).isInstanceOf(InvalidOrderStateException.class);
+    }
 }

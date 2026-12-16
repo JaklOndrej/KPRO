@@ -51,10 +51,9 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public List<ProductRow> searchProducts(Long categoryId, String text, boolean includeInactive) {
-        String pattern = text == null || text.isBlank() ? null : "%" + text.trim().toLowerCase(Locale.ROOT) + "%";
         Map<Long, ProductStockSummary> summaries = stockLevels.summarizeActiveProducts().stream()
                 .collect(Collectors.toMap(ProductStockSummary::productId, Function.identity()));
-        return products.search(categoryId, pattern, includeInactive).stream()
+        return products.search(categoryId, SearchText.pattern(text), includeInactive).stream()
                 .map(p -> new ProductRow(p, summaries.get(p.getId())))
                 .toList();
     }

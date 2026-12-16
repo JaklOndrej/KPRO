@@ -4,6 +4,7 @@ import cz.jakl.kppro.domain.OrderStatus;
 import cz.jakl.kppro.domain.report.CategoryTurnover;
 import cz.jakl.kppro.domain.report.OrderSummary;
 import cz.jakl.kppro.domain.report.ProductStockSummary;
+import cz.jakl.kppro.domain.report.ReturnSummary;
 import cz.jakl.kppro.persistence.CustomerOrderRepository;
 import cz.jakl.kppro.persistence.ReportRepository;
 import cz.jakl.kppro.persistence.StockLevelRepository;
@@ -50,7 +51,8 @@ public class ReportService {
         OffsetDateTime to = month.plusMonths(1).atDay(1).atStartOfDay(clock.getZone()).toOffsetDateTime();
         List<CategoryTurnover> rows = reports.turnoverByCategory(from, to);
         BigDecimal categorySum = rows.stream().map(CategoryTurnover::turnover).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new TurnoverReport(month, rows, reports.totalTurnover(from, to), categorySum);
+        return new TurnoverReport(month, rows, reports.totalTurnover(from, to), categorySum,
+                reports.returns(from, to));
     }
 
     public YearMonth currentMonth() {
@@ -70,8 +72,13 @@ public class ReportService {
      * @param total       skutečný obrat (každá položka jednou)
      * @param categorySum součet řádků — může být vyšší než {@code total}, produkt ve více kategoriích
      *                    se započítá do každé (O7)
+     * @param returns     vratky přijaté v tomto měsíci; od obratu se neodečítají, ukazují se zvlášť (I14)
      */
     public record TurnoverReport(YearMonth month, List<CategoryTurnover> rows, BigDecimal total,
-                                 BigDecimal categorySum) {
+                                 BigDecimal categorySum, ReturnSummary returns) {
+
+        public BigDecimal totalAfterReturns() {
+            return total.subtract(returns.value());
+        }
     }
 }

@@ -3,7 +3,6 @@ package cz.jakl.kppro.service;
 import cz.jakl.kppro.domain.*;
 import cz.jakl.kppro.domain.report.ProductStockSummary;
 import cz.jakl.kppro.persistence.*;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -73,7 +72,7 @@ public class StockService {
                                                LocalDate from, LocalDate to, int page) {
         Period period = Period.ofDays(from, to, clock.getZone());
         return PageResult.of(movements.search(productId, warehouseId, type, period.from(), period.to(),
-                PageRequest.of(Math.max(0, page), MOVEMENTS_PAGE_SIZE)));
+                PageResult.request(page, MOVEMENTS_PAGE_SIZE)));
     }
 
     // ------------------------------------------------------------------ operace
@@ -145,16 +144,12 @@ public class StockService {
         Warehouse warehouse = warehouse(warehouseId);
         StockCount count = counts.save(new StockCount(warehouse, now(), note.trim()));
         Map<StockLevelId, StockLevel> levels = lock(counted.keySet());
+        requireUnchanged(warehouseId, counted.keySet(), expected, levels);
 
         counted.forEach((productId, qty) -> {
             Product product = products.findById(productId)
                     .orElseThrow(() -> new NotFoundException("Produkt", productId));
             StockLevel level = levels.get(new StockLevelId(productId, warehouseId));
-            Integer seen = expected.get(productId);
-            if (seen != null && seen != level.getOnHand()) {
-                throw new BusinessRuleException("Produkt " + product.getCode() + ": stav v evidenci se během inventury "
-                        + "změnil z " + seen + " na " + level.getOnHand() + " ks. Přepočítejte ho a uložte znovu.");
-            }
             if (qty < level.getReserved()) {
                 throw new BusinessRuleException("Produkt " + product.getCode() + ": napočítáno " + qty
                         + " ks, ale " + level.getReserved() + " ks je rezervováno pro objednávky.");
@@ -175,6 +170,24 @@ public class StockService {
     }
 
     // ------------------------------------------------------------------ pomocné
+
+    /** Vypíše najednou všechny produkty, jejichž stav se od zobrazení formuláře změnil. */
+    private static void requireUnchanged(long warehouseId, Set<Long> productIds, Map<Long, Integer> expected,
+                                         Map<StockLevelId, StockLevel> levels) {
+        String changed = productIds.stream()
+                .map(id -> levels.get(new StockLevelId(id, warehouseId)))
+                .filter(level -> {
+                    Integer seen = expected.get(level.getId().getProductId());
+                    return seen != null && seen != level.getOnHand();
+                })
+                .map(level -> level.getProduct().getCode() + " (z " + expected.get(level.getId().getProductId())
+                        + " na " + level.getOnHand() + " ks)")
+                .collect(Collectors.joining(", "));
+        if (!changed.isEmpty()) {
+            throw new BusinessRuleException("Stav v evidenci se během inventury změnil: " + changed
+                    + ". Tyto produkty přepočítejte a uložte znovu.");
+        }
+    }
 
     private Map<StockLevelId, StockLevel> lock(Collection<Long> productIds) {
         Map<StockLevelId, StockLevel> levels = stockLevels.lockByProductIds(productIds).stream()

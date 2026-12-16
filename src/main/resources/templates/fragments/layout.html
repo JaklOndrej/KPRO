@@ -73,16 +73,19 @@
     </div>
     <div th:if="${error}" class="alert alert-danger" role="alert">
         <strong th:text="${error}"></strong>
-        <ul th:if="${shortages}" class="mb-0 mt-2">
-            <li th:each="s : ${shortages}">
-                <span class="code" th:text="${s.productCode()}"></span> <span th:text="${s.productName()}"></span>:
-                požadováno <span th:text="${s.requested()}"></span> ks,
-                dostupné <span th:text="${s.available()}"></span> ks
-                (chybí <span th:text="${s.missing()}"></span>)
-            </li>
-        </ul>
+        <ul th:if="${shortages}" class="mb-0 mt-2" th:insert="~{fragments/layout :: shortageItems(${shortages})}"></ul>
     </div>
 </div>
+
+<!--/* Řádky chybějícího zboží (odmítnutí i upozornění předem) */-->
+<th:block th:fragment="shortageItems(items)">
+    <li th:each="s : ${items}">
+        <span class="code" th:text="${s.productCode()}"></span> <span th:text="${s.productName()}"></span>:
+        požadováno <span th:text="${s.requested()}"></span> ks,
+        dostupné <span th:text="${s.available()}"></span> ks
+        (chybí <span th:text="${s.missing()}"></span>)
+    </li>
+</th:block>
 
 <!--/* Stránkování: result = PageResult, prev / next = hotové adresy sousedních stránek.
      Záměrně ne značka nav: selektor „layout :: nav“ by ji vložil spolu s menu. */-->

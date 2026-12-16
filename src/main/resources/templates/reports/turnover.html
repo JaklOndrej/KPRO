@@ -19,6 +19,11 @@
             <div class="label">Celkový obrat za měsíc</div>
             <div class="stat" th:text="${@ui.money(r.total())}"></div>
         </div></div>
+        <div class="col-md-6" th:if="${r.returns().quantity() > 0}"><div class="card stat-card">
+            <div class="label">Po odečtení vratek přijatých v tomto měsíci</div>
+            <div class="stat" th:text="${@ui.money(r.totalAfterReturns())}"></div>
+            <div class="label" th:text="'vráceno ' + ${r.returns().quantity()} + ' ks za ' + ${@ui.money(r.returns().value())}"></div>
+        </div></div>
     </div>
 
     <div class="table-responsive">
@@ -44,6 +49,7 @@
         Počítají se expedované objednávky podle data expedice, cenou platnou v okamžiku objednání.
         Produkt může být ve více kategoriích a započítá se do každé z nich, proto součet řádků
         (<span th:text="${@ui.money(r.categorySum())}"></span>) může být vyšší než celkový obrat.
+        Vratky se od obratu neodečítají, jen se ukazují zvlášť podle data vrácení.
     </p>
 </main>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>

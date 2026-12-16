@@ -3,7 +3,6 @@ package cz.jakl.kppro.service;
 import cz.jakl.kppro.domain.*;
 import cz.jakl.kppro.domain.report.OrderSummary;
 import cz.jakl.kppro.persistence.*;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,24 +54,64 @@ public class OrderService {
 
     // ------------------------------------------------------------------ čtení
 
-    /** Detail objednávky včetně alokací (F5) a historie stavů. */
+    /** Detail objednávky včetně alokací (F5), historie stavů a u nové i upozornění na chybějící zboží. */
     @Transactional(readOnly = true)
     public OrderDetail getDetail(long orderId) {
         CustomerOrder order = load(orderId);
         Map<Long, List<OrderItemAllocation>> byItem = allocations.findByOrderId(orderId).stream()
                 .collect(Collectors.groupingBy(a -> a.getOrderItem().getId(), LinkedHashMap::new, Collectors.toList()));
-        return new OrderDetail(order, byItem, history.findByOrderIdOrderByChangedAtAscIdAsc(orderId));
+        return new OrderDetail(order, byItem, history.findByOrderIdOrderByChangedAtAscIdAsc(orderId),
+                order.getStatus() == OrderStatus.NEW ? currentShortages(order) : List.of());
+    }
+
+    /**
+     * Vychystávací list: co vzít ze kterého skladu pro objednávku s rezervovaným zbožím (F5).
+     * Sklady v pořadí podle priority, stornované položky chybí.
+     */
+    @Transactional(readOnly = true)
+    public PickingList pickingList(long orderId) {
+        CustomerOrder order = load(orderId);
+        if (!order.getStatus().holdsReservation()) {
+            throw new InvalidOrderStateException(order.getStatus(), "vychystat");
+        }
+        Map<Long, List<OrderItemAllocation>> byWarehouse = allocations.findByOrderId(orderId).stream()
+                .filter(a -> !a.getOrderItem().isCancelled())
+                .collect(Collectors.groupingBy(a -> a.getWarehouse().getId()));
+        List<PickingGroup> groups = warehouses.findAllByOrderByPriorityAscIdAsc().stream()
+                .filter(w -> byWarehouse.containsKey(w.getId()))
+                .map(w -> new PickingGroup(w, byWarehouse.get(w.getId())))
+                .toList();
+        return new PickingList(order, groups);
     }
 
     @Transactional(readOnly = true)
     public PageResult<OrderSummary> search(OrderStatus status, String text, int page) {
-        String pattern = text == null || text.isBlank() ? null : "%" + text.trim().toLowerCase(Locale.ROOT) + "%";
-        return PageResult.of(orders.search(status, null, pattern, PageRequest.of(Math.max(0, page), PAGE_SIZE)));
+        return PageResult.of(orders.search(status, null, SearchText.pattern(text),
+                PageResult.request(page, PAGE_SIZE)));
     }
 
     // ------------------------------------------------------------------ založení a položky
 
     public CustomerOrder create(long customerId, String note) {
+        return create(customerId, note, "Založení");
+    }
+
+    /**
+     * Odmítnutí je konečné (I10); po naskladnění tahle metoda založí novou objednávku se stejným zákazníkem,
+     * poznámkou, položkami i cenami. Odmítnutá objednávka se nemění.
+     */
+    public CustomerOrder recreateRejected(long orderId) {
+        CustomerOrder rejected = load(orderId);
+        requireStatus(rejected, OrderStatus.REJECTED, "založit znovu");
+        CustomerOrder copy = create(rejected.getCustomer().getId(), rejected.getNote(),
+                "Založení podle odmítnuté " + rejected.getNumber());
+        for (OrderItem item : rejected.getActiveItems()) {
+            copy.addItem(orderableProduct(item.getProduct().getId()), item.getQuantity(), item.getUnitPrice());
+        }
+        return copy;
+    }
+
+    private CustomerOrder create(long customerId, String note, String historyNote) {
         Customer customer = customers.lockForShare(customerId)
                 .orElseThrow(() -> new NotFoundException("Zákazník", customerId));
         if (!customer.isActive()) {
@@ -81,7 +120,7 @@ public class OrderService {
         OffsetDateTime now = now();
         String number = "OBJ-%d-%06d".formatted(now.getYear(), orders.nextNumber());
         CustomerOrder order = orders.save(new CustomerOrder(number, customer, blankToNull(note), now));
-        recordHistory(order, null, OrderStatus.NEW, now, "Založení");
+        recordHistory(order, null, OrderStatus.NEW, now, historyNote);
         return order;
     }
 
@@ -92,11 +131,7 @@ public class OrderService {
     public OrderItem addItem(long orderId, long productId, int quantity, BigDecimal unitPrice) {
         CustomerOrder order = loadForUpdate(orderId);
         requireStatus(order, OrderStatus.NEW, "upravovat");
-        Product product = products.lockForShare(productId)
-                .orElseThrow(() -> new NotFoundException("Produkt", productId));
-        if (!product.isActive()) {
-            throw new BusinessRuleException("Neaktivní produkt " + product.getCode() + " nelze objednat.");
-        }
+        Product product = orderableProduct(productId);
         if (quantity <= 0) {
             throw new BusinessRuleException("Množství musí být kladné.");
         }
@@ -249,6 +284,36 @@ public class OrderService {
 
     // ------------------------------------------------------------------ pomocné
 
+    /** Aktivní produkt se sdíleným zámkem — nejde ho deaktivovat, dokud se položka nezapíše. */
+    private Product orderableProduct(long productId) {
+        Product product = products.lockForShare(productId)
+                .orElseThrow(() -> new NotFoundException("Produkt", productId));
+        if (!product.isActive()) {
+            throw new BusinessRuleException("Neaktivní produkt " + product.getCode() + " nelze objednat.");
+        }
+        return product;
+    }
+
+    /**
+     * Co by teď chybělo při potvrzení (součet přes řádky i sklady). Jen informace pro uživatele bez zámku;
+     * závazně rozhodne až {@link #confirm}.
+     */
+    private List<Shortage> currentShortages(CustomerOrder order) {
+        Map<Product, Integer> requested = new LinkedHashMap<>();
+        order.getActiveItems().forEach(i -> requested.merge(i.getProduct(), i.getQuantity(), Math::addExact));
+        if (requested.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Integer> available = stockLevels.findByProductIds(requested.keySet().stream().map(Product::getId).toList())
+                .stream()
+                .collect(Collectors.groupingBy(l -> l.getId().getProductId(), Collectors.summingInt(StockLevel::getAvailable)));
+        return requested.entrySet().stream()
+                .filter(e -> e.getValue() > available.getOrDefault(e.getKey().getId(), 0))
+                .map(e -> new Shortage(e.getKey().getCode(), e.getKey().getName(), e.getValue(),
+                        available.getOrDefault(e.getKey().getId(), 0)))
+                .toList();
+    }
+
     private CustomerOrder load(long orderId) {
         return orders.findWithItems(orderId).orElseThrow(() -> new NotFoundException("Objednávka", orderId));
     }
@@ -348,10 +413,17 @@ public class OrderService {
     }
 
     public record OrderDetail(CustomerOrder order, Map<Long, List<OrderItemAllocation>> allocationsByItem,
-                              List<OrderStatusHistory> history) {
+                              List<OrderStatusHistory> history, List<Shortage> currentShortages) {
 
         public List<OrderItemAllocation> allocationsOf(OrderItem item) {
             return allocationsByItem.getOrDefault(item.getId(), List.of());
         }
+    }
+
+    public record PickingList(CustomerOrder order, List<PickingGroup> groups) {
+    }
+
+    /** Co vzít z jednoho skladu. */
+    public record PickingGroup(Warehouse warehouse, List<OrderItemAllocation> lines) {
     }
 }

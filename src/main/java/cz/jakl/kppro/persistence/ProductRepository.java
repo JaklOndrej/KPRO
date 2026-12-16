@@ -23,7 +23,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             left join fetch p.categories
             where (:categoryId is null or exists (
                        select 1 from Product p2 join p2.categories c2 where p2 = p and c2.id = :categoryId))
-              and (:text is null or lower(p.code) like :text or lower(p.name) like :text)
+              and (:text is null or lower(p.code) like :text escape '\\' or lower(p.name) like :text escape '\\')
               and (:includeInactive = true or p.active = true)
             order by p.name
             """)

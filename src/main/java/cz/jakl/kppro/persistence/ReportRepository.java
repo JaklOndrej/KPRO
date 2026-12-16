@@ -1,6 +1,7 @@
 package cz.jakl.kppro.persistence;
 
 import cz.jakl.kppro.domain.report.CategoryTurnover;
+import cz.jakl.kppro.domain.report.ReturnSummary;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
@@ -55,5 +56,19 @@ public class ReportRepository {
                 .setParameter("to", to)
                 .getSingleResult();
         return (BigDecimal) result;
+    }
+
+    /** Vratky podle data vrácení (pohyb RETURN) v cenách, za které se zboží prodalo. */
+    public ReturnSummary returns(OffsetDateTime from, OffsetDateTime to) {
+        Object[] row = (Object[]) em.createNativeQuery("""
+                        SELECT COALESCE(SUM(m.quantity), 0), COALESCE(SUM(m.quantity * oi.unit_price), 0)
+                        FROM stock_movement m
+                        JOIN order_item oi ON oi.id = m.order_item_id
+                        WHERE m.type = 'RETURN' AND m.created_at >= :from AND m.created_at < :to
+                        """)
+                .setParameter("from", from)
+                .setParameter("to", to)
+                .getSingleResult();
+        return new ReturnSummary(((Number) row[0]).longValue(), (BigDecimal) row[1]);
     }
 }

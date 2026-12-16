@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Locale;
 
 /** Zákazníci. Mazání záměrně neexistuje — jen deaktivace (R4). */
 @Service
@@ -32,8 +31,7 @@ public class CustomerService {
 
     @Transactional(readOnly = true)
     public List<Customer> search(String text, boolean includeInactive) {
-        String pattern = text == null || text.isBlank() ? null : "%" + text.trim().toLowerCase(Locale.ROOT) + "%";
-        return customers.search(pattern, includeInactive);
+        return customers.search(SearchText.pattern(text), includeInactive);
     }
 
     @Transactional(readOnly = true)

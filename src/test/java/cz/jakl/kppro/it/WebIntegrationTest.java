@@ -18,6 +18,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -170,6 +171,8 @@ class WebIntegrationTest extends IntegrationTestBase {
                 .andExpect(content().string(containsString("Neplatný měsíc")));
         mvc.perform(get("/stock/movements").param("from", "+999999999-12-31").param("to", "")).andExpect(status().isOk());
         mvc.perform(get("/stock/movements").param("page", "-5")).andExpect(status().isOk());
+        mvc.perform(get("/stock/movements").param("page", "2147483647")).andExpect(status().isOk());
+        mvc.perform(get("/orders").param("page", "2147483647")).andExpect(status().isOk());
         assertThat(onHand(p.getId(), hk.getId())).isEqualTo(5);
     }
 
@@ -181,13 +184,13 @@ class WebIntegrationTest extends IntegrationTestBase {
         String counted = "counted_" + p.getId();
 
         var result = mvc.perform(post("/stock/count").with(csrf()).param("warehouseId", String.valueOf(hk.getId()))
-                        .param(counted, "4321").param("expected_" + p.getId(), "9").param("note", "prosincová inventura"))
+                        .param(counted, "1000001").param("expected_" + p.getId(), "5").param("note", "prosincová inventura"))
                 .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error", "entered"))
                 .andReturn();
         mvc.perform(get("/stock/count").param("warehouseId", String.valueOf(hk.getId()))
                         .flashAttrs(result.getFlashMap()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("value=\"4321\"")))
+                .andExpect(content().string(containsString("value=\"1000001\"")))
                 .andExpect(content().string(containsString("prosincová inventura")));
         assertThat(onHand(p.getId(), hk.getId())).isEqualTo(5);
     }
@@ -208,6 +211,9 @@ class WebIntegrationTest extends IntegrationTestBase {
             assertThat(o.total()).isEqualByComparingTo("201.00");
         });
         assertThat(orders.search(null, "eshop-77", 0).items()).hasSize(1);
+        assertThat(orders.search(null, "%", 0).items()).isEmpty();       // zástupné znaky se hledají doslova
+        assertThat(customers.search("_", false)).isEmpty();
+        assertThat(catalog.searchProducts(null, "\\", false)).isEmpty();
         assertThat(orders.search(OrderStatus.PAID, null, 0).items()).isEmpty();
         assertThat(orders.search(null, null, 0).items()).hasSize(50);
         assertThat(orders.search(null, null, 0).hasNext()).isTrue();
@@ -235,5 +241,51 @@ class WebIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("(neaktivní)")));
         assertThat(stock.movements(p.getId(), null, null, LocalDate.of(2100, 1, 1), null, 0).items()).isEmpty();
+    }
+
+    /** Stav se změnil během počítání: staré číslo se nesmí předvyplnit, druhé uložení by ho zapsalo. */
+    @Test
+    @WithMockUser
+    void countedValueIsClearedWhenStockChangedMeanwhile() throws Exception {
+        Product p = stockedProduct(5);
+        var result = mvc.perform(post("/stock/count").with(csrf()).param("warehouseId", String.valueOf(hk.getId()))
+                        .param("counted_" + p.getId(), "4321").param("expected_" + p.getId(), "9").param("note", "inventura"))
+                .andExpect(flash().attributeExists("error", "entered"))
+                .andReturn();
+
+        mvc.perform(get("/stock/count").param("warehouseId", String.valueOf(hk.getId()))
+                        .flashAttrs(result.getFlashMap()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("value=\"4321\""))))
+                .andExpect(content().string(containsString("Stav se změnil z 9 na 5 ks")));
+    }
+
+    /** Nedostatek → varování → odmítnutí → naskladnění → založení znovu → vychystání. */
+    @Test
+    @WithMockUser
+    void rejectedOrderIsRecreatedAndPicked() throws Exception {
+        Product p = stockedProduct(1);
+        long customerId = customers.create(new CustomerService.CustomerData("Webový zákazník", null, null, "Testovací 1")).getId();
+        long orderId = orders.create(customerId, null).getId();
+        orders.addItem(orderId, p.getId(), 4, new BigDecimal("99.00"));
+
+        mvc.perform(get("/orders/{id}", orderId)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("teď není dost zboží")));
+        mvc.perform(get("/orders/{id}/picking", orderId)).andExpect(status().isConflict());
+        mvc.perform(post("/orders/{id}/confirm", orderId).with(csrf())).andExpect(flash().attributeExists("shortages"));
+        stock.receive(p.getId(), hk.getId(), 10, null);
+
+        String location = mvc.perform(post("/orders/{id}/recreate", orderId).with(csrf()))
+                .andExpect(flash().attributeExists("success")).andReturn().getResponse().getRedirectedUrl();
+        long copyId = Long.parseLong(location.substring(location.lastIndexOf('/') + 1));
+
+        assertThat(copyId).isNotEqualTo(orderId);
+        assertThat(orders.getDetail(copyId).order().getTotal()).isEqualByComparingTo("396.00");
+        mvc.perform(get("/orders/{id}", copyId)).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("teď není dost zboží"))));
+        assertThat(orders.confirm(copyId).confirmed()).isTrue();
+        mvc.perform(get("/orders/{id}/picking", copyId)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("WEB-1")))
+                .andExpect(content().string(containsString("4 ks")));
     }
 }

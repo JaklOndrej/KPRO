@@ -50,8 +50,8 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
             from CustomerOrder o join o.customer c
             where (:status is null or o.status = :status)
               and (:customerId is null or c.id = :customerId)
-              and (:text is null or lower(o.number) like :text or lower(c.name) like :text
-                   or lower(o.note) like :text)
+              and (:text is null or lower(o.number) like :text escape '\\' or lower(c.name) like :text escape '\\'
+                   or lower(o.note) like :text escape '\\')
             order by o.createdAt desc, o.id desc
             """)
     Slice<OrderSummary> search(OrderStatus status, Long customerId, String text, Pageable page);

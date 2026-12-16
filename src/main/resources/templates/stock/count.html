@@ -29,11 +29,15 @@
                     <td th:text="${l.product.name}"></td>
                     <td class="num" th:text="${l.onHand}"></td>
                     <td class="num" th:text="${l.reserved}"></td>
-                    <td><input type="hidden" th:name="'expected_' + ${l.id.productId}" th:value="${l.onHand}">
+                    <td th:with="typed=${entered?.get('counted_' + l.id.productId)}, seen=${entered?.get('expected_' + l.id.productId)},
+                                 changed=${!#strings.isEmpty(typed) and seen != null and seen != l.onHand.toString()}">
+                        <input type="hidden" th:name="'expected_' + ${l.id.productId}" th:value="${l.onHand}">
                         <input type="number" min="0" max="1000000" class="form-control form-control-sm"
                                th:name="'counted_' + ${l.id.productId}" th:placeholder="${l.onHand}"
                                th:aria-label="'Napočítáno ' + ${l.product.name}"
-                               th:value="${entered?.get('counted_' + l.id.productId)}"></td>
+                               th:value="${changed ? null : typed}" th:classappend="${changed} ? 'is-invalid'">
+                        <div th:if="${changed}" class="invalid-feedback"
+                             th:text="'Stav se změnil z ' + ${seen} + ' na ' + ${l.onHand} + ' ks, přepočítejte (zadáno ' + ${typed} + ').'"></div></td>
                 </tr>
                 </tbody>
             </table>

@@ -22,8 +22,15 @@
 
         <!--/* Akce podle stavu (README 5.1) */-->
         <div class="d-flex flex-wrap gap-2 actions">
-            <form th:if="${st == 'NEW'}" th:action="@{/orders/{id}/confirm(id=${order.id})}" method="post">
+            <form th:if="${st == 'NEW'}" th:action="@{/orders/{id}/confirm(id=${order.id})}" method="post"
+                  th:data-ask="${#lists.isEmpty(detail.currentShortages()) ? null : 'Zboží nestačí, objednávka se natrvalo odmítne. Pokračovat?'}"
+                  onsubmit="return !this.dataset.ask || confirm(this.dataset.ask)">
                 <button class="btn btn-success" th:disabled="${#lists.isEmpty(order.activeItems)}">Potvrdit (rezervovat)</button>
+            </form>
+            <a th:if="${st == 'CONFIRMED' or st == 'PAID'}" th:href="@{/orders/{id}/picking(id=${order.id})}"
+               class="btn btn-outline-secondary"><i class="bi bi-list-check me-1"></i>Vychystávací list</a>
+            <form th:if="${st == 'REJECTED'}" th:action="@{/orders/{id}/recreate(id=${order.id})}" method="post">
+                <button class="btn btn-primary">Založit znovu</button>
             </form>
             <form th:if="${st == 'CONFIRMED'}" th:action="@{/orders/{id}/pay(id=${order.id})}" method="post">
                 <button class="btn btn-primary">Zaplaceno</button>
@@ -38,6 +45,13 @@
                 <button class="btn btn-outline-danger">Stornovat</button>
             </form>
         </div>
+    </div>
+
+    <!--/* upozornění předem: odmítnutí při potvrzení je konečné (I10) */-->
+    <div th:unless="${#lists.isEmpty(detail.currentShortages())}" class="alert alert-warning" role="status">
+        <strong>Na tuto objednávku teď není dost zboží.</strong> Potvrzením by se celá odmítla.
+        Naskladněte zboží, nebo upravte položky.
+        <ul class="mb-0 mt-2" th:insert="~{fragments/layout :: shortageItems(${detail.currentShortages()})}"></ul>
     </div>
 
     <h2 class="section-title">Položky</h2>

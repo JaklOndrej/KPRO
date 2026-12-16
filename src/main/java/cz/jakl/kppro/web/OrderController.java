@@ -75,6 +75,26 @@ public class OrderController {
         return "orders/detail";
     }
 
+    /** Vychystávací list k vytištění. */
+    @GetMapping("/{id}/picking")
+    public String picking(@PathVariable long id, Model model) {
+        model.addAttribute("list", orders.pickingList(id));
+        return "orders/picking";
+    }
+
+    /** Nová objednávka podle odmítnuté. */
+    @PostMapping("/{id}/recreate")
+    public String recreate(@PathVariable long id, RedirectAttributes ra) {
+        try {
+            CustomerOrder copy = orders.recreateRejected(id);
+            Flash.success(ra, "Nová objednávka " + copy.getNumber() + " má stejné položky a ceny. Zkontrolujte ji a potvrďte.");
+            return "redirect:/orders/" + copy.getId();
+        } catch (DomainException e) {
+            Flash.error(ra, e.getMessage());
+            return "redirect:/orders/" + id;
+        }
+    }
+
     @PostMapping("/{id}/items")
     public String addItem(@PathVariable long id, @RequestParam long productId, @RequestParam int quantity,
                           @RequestParam(required = false) BigDecimal unitPrice, RedirectAttributes ra) {
