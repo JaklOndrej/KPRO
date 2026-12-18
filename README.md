@@ -7,7 +7,7 @@ Zvolené zadání: **B — Sklad pro malý e-shop**.
 > rozhodnutí, otevřené otázky, změny a stav. Pravidla spolupráce s AI agentem jsou
 > v [AGENTS.md](AGENTS.md).
 
-**Stav:** funkční požadavky F1–F8 a pravidla R1–R4 jsou implementované a otestované (107 testů),
+**Stav:** funkční požadavky F1–F8 a pravidla R1–R4 jsou implementované a otestované (108 testů),
 klíčová pravidla hlídá i databáze (I23), testy běží v GitHub Actions při každém push (I24).
 PDF dokumentace je v [docs/dokumentace.pdf](docs/dokumentace.pdf) (M6). Zbývá: doplnit studijní obor na
 titulní stranu, zkontrolovat protokol o zacyklení a přiznání práce s AI.
@@ -83,7 +83,7 @@ Všechny body jsou rozhodnuty — viz [8.1 Body ze zadání](#81-body-ze-zadán�
 |---|-----------|----------------|------|
 | M1 | Tři vrstvy, závislosti jen jedním směrem; žádné SQL v obsluze endpointu | balíčky `web` → `service` → `persistence`, hlídá `ArchitectureTest` (kap. 3) | ☑ |
 | M2 | Relační DB v Dockeru, schéma ve verzovaných migracích, ≥ 5 entit, ≥ 1 vazba M:N | PostgreSQL 16 + Flyway; 13 tabulek, M:N produkt↔kategorie a objednávka↔produkt (kap. 4) | ☑ |
-| M3 | Jednotkové testy aplikační logiky + ≥ 1 integrační test proti DB | 67 jednotkových, 36 integračních (Testcontainers), 4 ArchUnit (kap. 9) | ☑ |
+| M3 | Jednotkové testy aplikační logiky + ≥ 1 integrační test proti DB | 67 jednotkových, 37 integračních (Testcontainers), 4 ArchUnit (kap. 9) | ☑ |
 | M4 | `docker compose up` a aplikace běží, bez nepopsaných ručních kroků | kap. 10 | ☑ |
 | M5 | Průběžné commity a pushe na GitHub | repozitář na GitHubu, CI v GitHub Actions (I24) | ☑ |
 | M6 | Technická dokumentace (PDF v `docs/`, 8–15 stran) | `docs/dokumentace.pdf`, 15 stran (I32), a vyplněná šablona vyučujícího `docs/PPRO-dokumentace-sablona-v1.docx`; chybí jen studijní obor na titulní straně | ☐ |
@@ -287,7 +287,7 @@ kolik z minimální zásoby je dostupné.
 | Inventura | `/stock/count` | napočítané množství → korekce `ADJUSTMENT` s důvodem (O3) |
 | Pohyby | `/stock/movements` | deník pohybů s filtrem produkt (i neaktivní) / sklad / typ / období, po 100 na stránku, odkaz na doklad (F5, R3) |
 | Zákazníci | `/customers`, `/customers/{id}` | seznam, detail s objednávkami, úprava, deaktivace (R4) |
-| Objednávky | `/orders`, `/orders/{id}` | seznam s hledáním (číslo, zákazník, poznámka), filtrem stavu a částkou, po 50 na stránku; založení, položky, potvrzení (rezervace / odmítnutí, F4), zaplacení, expedice, storno celé objednávky i položky, vratka; alokace po skladech a historie stavů; u nové objednávky upozornění na chybějící zboží (I33), u odmítnuté „Založit znovu“ (I34) |
+| Objednávky | `/orders`, `/orders/{id}` | seznam s hledáním (číslo, zákazník, poznámka), filtrem stavu a částkou, po 50 na stránku; založení, položky, potvrzení (rezervace / odmítnutí, F4), zaplacení, expedice, storno celé objednávky i položky, vratka; alokace po skladech a historie stavů; u nové objednávky upozornění na chybějící zboží (I33) a výběr produktu našeptávačem podle kódu nebo názvu (I37), u odmítnuté „Založit znovu“ (I34) |
 | Vychystávací list | `/orders/{id}/picking` | co vzít ze kterého skladu, k vytištění (I35) |
 | Obrat | `/reports/turnover?month=2026-11` | obrat po kategoriích za měsíc (F8), vratky přijaté v měsíci zvlášť (I36) |
 
@@ -537,6 +537,13 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 > nemění. Report navíc ukáže vratky přijaté v daném měsíci (podle pohybu `RETURN`, v cenách z objednávky)
 > a obrat po jejich odečtení. Po kategoriích se vratky nerozpadají.
 
+> **I37 — Našeptávač produktu v objednávce** (2026-12-18, změna od klienta): Rozbalovací seznam produktů nahradilo
+> textové pole s našeptávačem. Hledá podle kódu i názvu bez ohledu na diakritiku, produkty s kódem začínajícím
+> hledaným textem jsou nahoře, u každého je cena a dostupné kusy v barvě stavu (I26). Ovládá se i klávesnicí
+> a přesně napsaný kód se vybere sám. Seznam vykreslí server a filtruje ho malý skript bez knihovny
+> (`static/js/product-picker.js`); pro stovky produktů nepotřebujeme API ani build frontendu. Server dál přijímá
+> `productId`, takže služby ani DB se nemění. Nativní `<datalist>` neumí barvy dostupnosti a na iPhonu napovídá špatně.
+
 ---
 
 ## 9. Testy
@@ -545,7 +552,7 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 |--------|-----|-----|
 | Jednotkové (JUnit 5 + Mockito, bez DB) | výběr skladu (O1), potvrzení s dostatkem / nedostatkem zásob, pořadí zámků objednávka → stav, expedice a pohyb `ISSUE`, storno a uvolnění rezervace, storno poslední položky, snapshot ceny, vratka, přesun (i do stejného skladu, neaktivní produkt), příjem nad limit, neuložitelná cena / množství položky, inventura (pod rezervaci, záporná, bez poznámky, změna stavu během počítání i u více produktů), upozornění na chybějící zboží, založení znovu po odmítnutí, vychystávací list, období a hledaný text pro výpisy, katalog (řádky stavu pro všechny sklady, unikátní kód i při souběhu, neexistující kategorie, mazání kategorie pod zámkem), zákazníci, invarianty entit | `AllocationPlannerTest`, `OrderServiceTest`, `StockServiceTest`, `CatalogServiceTest`, `CustomerServiceTest`, `PeriodTest`, `SearchTextTest`, `DomainRulesTest` |
 | Jednotkové (prezentační pomocník) | šířka pruhu „dostupné / minimum“ (oříznutí na 0–100 %, nulové minimum), barva pruhu podle stavu | `web/UiTest` |
-| Integrační (Testcontainers, PostgreSQL 16) | celý životní cyklus objednávky + invariant `on_hand = SUM(pohyby)`, přesun a inventura, `CHECK` constraint, append-only trigger a zákaz mazání zákazníka, report obratu s M:N kategoriemi a vratkami, **souběh dvou potvrzení o poslední kus**, **dvojité potvrzení / expedice téže objednávky a souběžné přesuny**, pojistky v DB z V2 (přechody stavů, neměnné položky, stav bez pohybu / rezervace bez alokace, unikátní kód), konzistence demo dat, stránky za přihlášením, validace formuláře, průchod objednávky přes UI, hlášky místo chyby 500 (i pro nesmyslný vstup), zachování vyplněné inventury (kromě změněných produktů), odmítnutá objednávka založená znovu až po vychystání, hledání a stránkování objednávek, české řazení, pohyby neaktivního produktu | `it/StockIntegrationTest`, `it/DatabaseIntegrityIntegrationTest`, `it/DemoDataIntegrationTest`, `it/WebIntegrationTest` |
+| Integrační (Testcontainers, PostgreSQL 16) | celý životní cyklus objednávky + invariant `on_hand = SUM(pohyby)`, přesun a inventura, `CHECK` constraint, append-only trigger a zákaz mazání zákazníka, report obratu s M:N kategoriemi a vratkami, **souběh dvou potvrzení o poslední kus**, **dvojité potvrzení / expedice téže objednávky a souběžné přesuny**, pojistky v DB z V2 (přechody stavů, neměnné položky, stav bez pohybu / rezervace bez alokace, unikátní kód), konzistence demo dat, stránky za přihlášením, validace formuláře, průchod objednávky přes UI, našeptávač produktů v nové objednávce, hlášky místo chyby 500 (i pro nesmyslný vstup), zachování vyplněné inventury (kromě změněných produktů), odmítnutá objednávka založená znovu až po vychystání, hledání a stránkování objednávek, české řazení, pohyby neaktivního produktu | `it/StockIntegrationTest`, `it/DatabaseIntegrityIntegrationTest`, `it/DemoDataIntegrationTest`, `it/WebIntegrationTest` |
 | Architektonický (ArchUnit) | směr závislostí `web → service → persistence`, nezávislý `domain`, žádný přístup k DB ve `web`, žádné HTTP v `service` | `ArchitectureTest` |
 
 Spuštění (potřebuje JDK 25 a běžící Docker kvůli Testcontainers; Maven se stáhne sám):
@@ -641,3 +648,4 @@ Sem se zapisují změny, se kterými přijde klient (vyučující) na cvičení,
 | 2026-12-16 | Revize: pády 500 na krajních vstupech, bajtové řazení názvů, inventura přepisující souběžnou expedici a ztráta vyplněných hodnot po chybě. Opraveno; doplněno hledání, stránkování a částky objednávek, období v deníku, objednávky k vyřízení, zpevnění kontejnerů a technická dokumentace. | I27–I32; kap. 2, 6, 9–11 |
 | 2026-12-16 | Druhé review vlastních změn: opakované uložení inventury mohlo přepsat změněný stav, obří číslo stránky, zástupné znaky v hledání. Opraveno; doplněno upozornění na chybějící zboží, založení znovu po odmítnutí, vychystávací list a vratky v reportu obratu. | I33–I36, I28 a I30 doplněny, O14 uzavřeno; kap. 6, 7, 9 |
 | 2026-12-18 | Dokumentace: nové screenshoty z demo dat (upozornění na chybějící zboží, vychystávací list, obrat s vratkami, detail produktu), PDF má 15 stran. Vyplněna šablona dokumentace od vyučujícího. | I32 doplněno; kap. 2, 11 |
+| 2026-12-18 | Klient: výběr produktu z dlouhého rozbalovacího seznamu je nepohodlný, chce psát kód a aby aplikace napovídala. Nahrazeno našeptávačem. | I37; kap. 2, 6, 9 |

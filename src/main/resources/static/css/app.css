@@ -582,6 +582,48 @@ main h1 {
     .form-card { padding: 1.1rem; }
 }
 
+/* našeptávač produktu v objednávce (product-picker.js) */
+.picker { position: relative; }
+
+.picker-list {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + .25rem);
+    left: calc(var(--bs-gutter-x) * .5);
+    right: calc(var(--bs-gutter-x) * .5);
+    max-height: 18rem;
+    overflow-y: auto;
+    margin: 0;
+    padding: .25rem;
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 8px 24px rgba(30, 34, 39, .12);
+}
+
+.picker-option {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr auto auto;
+    align-items: center;
+    gap: .75rem;
+    padding: .45rem .6rem;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.picker-option:hover,
+.picker-option.active { background: var(--lac-blue-tint); }
+
+.picker-code { font-weight: 600; }
+.picker-price { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.picker-empty { padding: .45rem .6rem; color: var(--ink-soft); }
+
+@media (max-width: 575.98px) {
+    .picker-option { grid-template-columns: 1fr auto auto; gap: .15rem .6rem; }
+    .picker-name { grid-column: 1 / -1; grid-row: 2; }
+}
+
 .form-actions {
     display: flex;
     flex-wrap: wrap;

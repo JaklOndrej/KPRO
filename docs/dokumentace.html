@@ -63,7 +63,7 @@ figure{margin:3mm 0 5mm;break-inside:avoid}figure img,figure svg{width:100%;disp
 <li><b>Zaplacení.</b> Mění jen stav objednávky.</li>
 <li><b>Expedice.</b> Pro každou alokaci vznikne pohyb typu výdej a sníží se stav i rezervace.</li>
 <li><b>Storno.</b> Uvolní rezervaci, a to i u jednotlivé položky. Po expedici je možná už jen vratka.</li></ol>
-<p>Odmítnutí je konečné, proto detail nové objednávky předem ukáže, co chybí, a potvrzení se ještě zeptá. Upozornění je jen informace bez zámku, závazně rozhodne až potvrzení. Z odmítnuté objednávky jde tlačítkem „Založit znovu“ vytvořit novou se stejným zákazníkem, položkami a původními cenami.</p>
+<p>Odmítnutí je konečné, proto detail nové objednávky předem ukáže, co chybí, a potvrzení se ještě zeptá. Upozornění je jen informace bez zámku, závazně rozhodne až potvrzení. Z odmítnuté objednávky jde tlačítkem „Založit znovu“ vytvořit novou se stejným zákazníkem, položkami a původními cenami. Produkt se do objednávky vybírá našeptávačem podle kódu nebo názvu, u každého je vidět cena a dostupné kusy (změna na přání klienta).</p>
 <figure class="mid"><img src="img/shortage.png"><figcaption>Obr. 6: Nová objednávka, na kterou chybí zboží. Upozornění se ukáže ještě před potvrzením.</figcaption></figure>
 <h3>Výběr skladu</h3><p>Přednost má jeden sklad, který pokryje celou objednávku, v pořadí podle priority (nejdřív Hradec). Teprve když takový není, objednávka se rozdělí mezi sklady. Pravidlo je ve třídě <code>AllocationPlanner</code>, která nepoužívá databázi, a dá se proto testovat samostatně.</p>
 <figure class="mid"><img src="img/order.png"><figcaption>Obr. 7: Detail objednávky. Sloupec „Ze skladu“ ukazuje, odkud se položka vydá; tady je rozdělená mezi oba sklady.</figcaption></figure>
@@ -114,10 +114,10 @@ figure{margin:3mm 0 5mm;break-inside:avoid}figure img,figure svg{width:100%;disp
 <li>Založit objednávku na víc kusů, než je dostupných, a potvrdit ji. Aplikace ji odmítne a vypíše, co chybí.</li></ol>
 <div class="pair"><figure><img src="img/orders-mobile.png"><figcaption>Obr. 11: Objednávky na mobilu.</figcaption></figure><figure><img src="img/movements.png"><figcaption>Obr. 12: Deník pohybů. U každého výdeje je sklad a odkaz na objednávku.</figcaption></figure></div>
 <h2 id="k7">7. Testy</h2>
-<p>Projekt má <b>107 automatických testů</b>. Spouští se příkazem <code>./mvnw verify</code> (ve Windows <code>mvnw.cmd verify</code>) a potřebují běžící Docker. Stejný příkaz běží v GitHub Actions při každém push.</p>
+<p>Projekt má <b>108 automatických testů</b>. Spouští se příkazem <code>./mvnw verify</code> (ve Windows <code>mvnw.cmd verify</code>) a potřebují běžící Docker. Stejný příkaz běží v GitHub Actions při každém push.</p>
 <table><tr><th style="width:21%">Druh</th><th style="width:9%">Počet</th><th>Co ověřují</th></tr>
 <tr><td>Jednotkové</td><td>67</td><td>Výběr skladu, potvrzení, odmítnutí, expedici, storno, vratku, přesun, inventuru, katalog, zákazníky, období pro výpisy a pomocné funkce zobrazení. Databázi nahrazuje Mockito.</td></tr>
-<tr><td>Integrační</td><td>36</td><td>Celý průchod objednávky, souběžné akce, pojistky v databázi, ukázková data, stránky a formuláře. Běží proti PostgreSQL 16 v Dockeru.</td></tr>
+<tr><td>Integrační</td><td>37</td><td>Celý průchod objednávky, souběžné akce, pojistky v databázi, ukázková data, stránky, formuláře a našeptávač produktů. Běží proti PostgreSQL 16 v Dockeru.</td></tr>
 <tr><td>Architektonické</td><td>4</td><td>Směr závislostí mezi vrstvami.</td></tr></table>
 <h3>Nejdůležitější scénáře</h3><ul>
 <li><b>Dva zákazníci a poslední kus.</b> Dvě vlákna potvrzují různé objednávky, uspěje jen jedna.</li>

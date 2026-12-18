@@ -111,6 +111,23 @@ class WebIntegrationTest extends IntegrationTestBase {
                 .andExpect(content().string(containsString("WEB-1")));
     }
 
+    /** Nová objednávka nabízí produkty v našeptávači (kód, název, dostupnost), ne v rozbalovacím seznamu. */
+    @Test
+    void newOrderOffersProductsInPicker() throws Exception {
+        Product p = stockedProduct(5);
+        long customerId = customers.create(new CustomerService.CustomerData("Našeptávaný zákazník", null, null, null)).getId();
+        long orderId = orders.create(customerId, null).getId();
+
+        mvc.perform(get("/orders/{id}", orderId).with(user("admin")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-picker-input")))
+                .andExpect(content().string(containsString("data-id=\"" + p.getId() + "\"")))
+                .andExpect(content().string(containsString("data-code=\"WEB-1\"")))
+                .andExpect(content().string(containsString("5 ks")))
+                .andExpect(content().string(containsString("/js/product-picker.js")))
+                .andExpect(content().string(not(containsString("<select name=\"productId\""))));
+    }
+
     @Test
     void secondConfirmShowsMessageInsteadOfError() throws Exception {
         Product p = stockedProduct(5);

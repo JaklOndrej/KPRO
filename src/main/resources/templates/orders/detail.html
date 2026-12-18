@@ -111,13 +111,24 @@
     <div th:if="${st == 'NEW'}" class="card form-card mb-4">
         <h3 class="h6 mb-3">Přidat položku</h3>
         <form th:action="@{/orders/{id}/items(id=${order.id})}" method="post" class="row g-2">
-            <div class="col-12 col-md-6">
-                <select name="productId" class="form-select" required aria-label="Produkt">
-                    <option value="">— produkt —</option>
-                    <option th:each="r : ${productRows}" th:value="${r.product().id}"
-                            th:text="${r.product().code} + ' — ' + ${r.product().name} + ' · ' + ${@ui.money(r.product().salePrice)}
-                                     + ' · dostupné ' + (${r.stock()} != null ? ${r.stock().available()} : 0)"></option>
-                </select>
+            <!--/* Našeptávač produktu (product-picker.js): píše se kód nebo název, vybraný produkt jde do productId. */-->
+            <div class="col-12 col-md-6 picker" data-picker>
+                <input type="text" class="form-control" placeholder="Kód nebo název produktu" autocomplete="off"
+                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="picker-list"
+                       aria-label="Produkt" required data-picker-input>
+                <input type="hidden" name="productId" data-picker-value>
+                <ul id="picker-list" class="picker-list" role="listbox" hidden>
+                    <li th:each="r : ${productRows}" role="option" class="picker-option"
+                        th:with="available=${r.stock() != null ? r.stock().available() : 0},
+                                 badge=${r.stock() != null ? @ui.alertBadge(r.stock().alert()) : 'tag-out'}"
+                        th:data-id="${r.product().id}" th:data-code="${r.product().code}" th:data-name="${r.product().name}">
+                        <span class="picker-code" th:text="${r.product().code}"></span>
+                        <span class="picker-name" th:text="${r.product().name}"></span>
+                        <span class="picker-price" th:text="${@ui.money(r.product().salePrice)}"></span>
+                        <span class="tag" th:classappend="${badge}" th:text="${available} + ' ks'"></span>
+                    </li>
+                    <li class="picker-empty" hidden>Žádný produkt neodpovídá.</li>
+                </ul>
             </div>
             <div class="col-4 col-md-2"><input name="quantity" type="number" min="1" max="1000000" value="1" class="form-control" required aria-label="Množství"></div>
             <div class="col-8 col-md-2"><input name="unitPrice" type="number" min="0" step="0.01" class="form-control" placeholder="cena z ceníku" aria-label="Cena za kus"></div>
@@ -145,5 +156,6 @@
     </div>
 </main>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:if="${order.status.name() == 'NEW'}" th:src="@{/js/product-picker.js}"></script>
 </body>
 </html>
