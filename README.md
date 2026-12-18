@@ -86,7 +86,7 @@ Všechny body jsou rozhodnuty — viz [8.1 Body ze zadání](#81-body-ze-zadán�
 | M3 | Jednotkové testy aplikační logiky + ≥ 1 integrační test proti DB | 67 jednotkových, 36 integračních (Testcontainers), 4 ArchUnit (kap. 9) | ☑ |
 | M4 | `docker compose up` a aplikace běží, bez nepopsaných ručních kroků | kap. 10 | ☑ |
 | M5 | Průběžné commity a pushe na GitHub | repozitář na GitHubu, CI v GitHub Actions (I24) | ☑ |
-| M6 | Technická dokumentace (PDF v `docs/`, 8–15 stran) | `docs/dokumentace.pdf`, 14 stran (I32); chybí jen studijní obor na titulní straně | ☐ |
+| M6 | Technická dokumentace (PDF v `docs/`, 8–15 stran) | `docs/dokumentace.pdf`, 15 stran (I32), a vyplněná šablona vyučujícího `docs/PPRO-dokumentace-sablona-v1.docx`; chybí jen studijní obor na titulní straně | ☐ |
 
 **Technická dokumentace (`docs/*.pdf`) musí obsahovat:** titulní stranu (název, zadání, autor,
 obor, akademický rok) · úvod · datový model (ER diagram s jasně vyznačenou M:N, popis entit) ·
@@ -518,6 +518,9 @@ Formát záznamu: **Kód — Téma** (datum): rozhodnutí v 1–2 větách. Pro�
 
 > **I32 — Dokumentace** (2026-12-16): Zdroj je `docs/dokumentace.html` (obrázky v `docs/img/`), PDF z něj
 > vznikne tiskem v Chrome (Uložit jako PDF, bez záhlaví a zápatí). Žádný další nástroj není potřeba.
+> Screenshoty jsou z čistých demo dat (1280 px, česká lokalizace prohlížeče). Vedle PDF je v `docs/`
+> šablona vyučujícího (`PPRO-dokumentace-sablona-v1.docx`) s vyplněným popisem řešení a rozhodnutími
+> R1–R14; oddíl změn požadovaných klientem zůstává prázdný, dokud klient s nějakou nepřijde.
 
 > **I33 — Upozornění před odmítnutím** (2026-12-16): Odmítnutí je konečné (I10), proto detail nové objednávky
 > předem ukáže, co chybí, a potvrzení se ještě zeptá. Je to jen informace bez zámku; závazně rozhodne až
@@ -590,7 +593,7 @@ Při prvním startu Flyway vytvoří schéma a nahraje syntetická demo data (2 
 ├── .env.example              # vzor proměnných prostředí (bez skutečných hesel)
 ├── mvnw, mvnw.cmd, .mvn/     # Maven wrapper
 ├── .github/workflows/ci.yml  # CI: build + testy + Docker image (I24)
-├── docs/                     # technická dokumentace: PDF, zdrojové HTML a obrázky (I32)
+├── docs/                     # technická dokumentace: PDF, zdrojové HTML, obrázky a šablona vyučujícího (I32)
 └── src/
     ├── main/java/cz/jakl/kppro/
     │   ├── web/              # prezentační vrstva: controllery, formuláře, zabezpečení, chybové stránky
@@ -637,3 +640,4 @@ Sem se zapisují změny, se kterými přijde klient (vyučující) na cvičení,
 | 2026-12-04 | Nový vzhled UI: postranní menu, barevný kód stavů (lakové barvy), pruh „dostupné / minimum“ na přehledu, nová přihlašovací stránka, úpravy pro mobil. | I26, I18 doplněno; kap. 2, 6, 9, 11 |
 | 2026-12-16 | Revize: pády 500 na krajních vstupech, bajtové řazení názvů, inventura přepisující souběžnou expedici a ztráta vyplněných hodnot po chybě. Opraveno; doplněno hledání, stránkování a částky objednávek, období v deníku, objednávky k vyřízení, zpevnění kontejnerů a technická dokumentace. | I27–I32; kap. 2, 6, 9–11 |
 | 2026-12-16 | Druhé review vlastních změn: opakované uložení inventury mohlo přepsat změněný stav, obří číslo stránky, zástupné znaky v hledání. Opraveno; doplněno upozornění na chybějící zboží, založení znovu po odmítnutí, vychystávací list a vratky v reportu obratu. | I33–I36, I28 a I30 doplněny, O14 uzavřeno; kap. 6, 7, 9 |
+| 2026-12-18 | Dokumentace: nové screenshoty z demo dat (upozornění na chybějící zboží, vychystávací list, obrat s vratkami, detail produktu), PDF má 15 stran. Vyplněna šablona dokumentace od vyučujícího. | I32 doplněno; kap. 2, 11 |
